@@ -10,10 +10,10 @@ const member=Wallet.createRandom(),address=Wallet.createRandom().address,other=W
 const config={address,runtimeHash:'test',deploymentTx:'test',unified:{portfolio:true as const,
  book:'test',network:'test',bookRuntimeHash:'test',networkRuntimeHash:'test'}};
 const gasLimit=75000n,nonce=4;
-function fixture(sponsorable:boolean,change:Record<string,unknown>={},useOtherSigner=false){
+function fixture(sponsorable:boolean|Record<string,unknown>,change:Record<string,unknown>={},useOtherSigner=false){
  const relay=vi.fn(async (_endpoint:RequestInfo|URL,options?:RequestInit)=>{
   const {method,params}=JSON.parse(String(options?.body));
-  const result=method==='pm_isSponsorable'?{sponsorable}:Transaction.from(params[0]).hash;
+  const result=method==='pm_isSponsorable'?(typeof sponsorable==='boolean'?{sponsorable}:sponsorable):Transaction.from(params[0]).hash;
   return Response.json({jsonrpc:'2.0',id:1,result});
  });
  vi.stubGlobal('fetch',relay);
@@ -35,6 +35,17 @@ describe('sponsored portfolio activity',()=>{
   expect(request).not.toHaveBeenCalled();
   expect(relay).toHaveBeenCalledTimes(1);
   expect(confirmV3Transaction).not.toHaveBeenCalled();
+ });
+ it('accepts a sponsor approval using the documented BSC field name',async()=>{
+  const {send}=fixture({Sponsorable:true});
+  await send();
+  expect(confirmV3Transaction).toHaveBeenCalledOnce();
+ });
+ it.each([{Sponsorable:false},{sponsorable:false,Sponsorable:true},{Sponsorable:'true'},{}])(
+  'stops ambiguous or missing sponsor approvals before signing',async quote=>{
+   const {request,send}=fixture(quote);
+   await expect(send()).rejects.toThrow('A funded sponsor is required');
+   expect(request).not.toHaveBeenCalled();
  });
  it('submits only the member-signed zero-fee call and verifies its own hash',async()=>{
   const {request,relay,send}=fixture(true);

@@ -24,7 +24,7 @@ export async function sendV3UnifiedCheckIn(walletProvider:Eip1193Provider,wallet
    vault.users(who,session.options),vault.paused(session.options),vault.ACCRUAL_PERIOD(session.options)
   ]);
   if(!user.registered||user.suspended||paused)throw Error('This test account cannot check in.');
-  if(config.unified.dailyPlan&&(user.capital<10n*10n**18n||(user.capital>50000n*10n**18n&&!user.vipKyc)))
+  if((config.unified.portfolio||config.unified.dailyPlan)&&(user.capital<10n*10n**18n||(user.capital>50000n*10n**18n&&!user.vipKyc)))
    throw Error('Check-in requires 10 test USDT of principal and VIP verification above 50,000.');
   if(BigInt(period)!==(config.unified.dailyPlan?86400n:3600n)||!Number.isSafeInteger(block.timestamp)||block.timestamp<0)
    throw Error('The verified check-in period is invalid.');
@@ -59,9 +59,10 @@ export async function sendV3UnifiedCheckIn(walletProvider:Eip1193Provider,wallet
    if(checkins.length!==1)throw Error('CHECKIN_EVENT_MISMATCH');
    // `at` is also Array.prototype.at on ethers Result; use ABI index.
    const at=BigInt(checkins[0].args[1]);
-   const [record,receiptBlock]=await Promise.all([
+   const [record,receiptBlock,eligible]=await Promise.all([
     vault.users(who,{blockTag:receipt.blockNumber}),
-    provider.send('eth_getBlockByNumber',[toQuantity(receipt.blockNumber),false])
+    provider.send('eth_getBlockByNumber',[toQuantity(receipt.blockNumber),false]),
+    sponsored?vault.isEligible(who,{blockTag:receipt.blockNumber}):true
    ]);
    if(!receiptBlock?.hash||String(receiptBlock.hash).toLowerCase()!==receipt.blockHash.toLowerCase()||
       typeof receiptBlock.number!=='string'||BigInt(receiptBlock.number)!==BigInt(receipt.blockNumber)||
@@ -70,7 +71,7 @@ export async function sendV3UnifiedCheckIn(walletProvider:Eip1193Provider,wallet
    const finalBlock=await provider.send('eth_getBlockByNumber',[toQuantity(receipt.blockNumber),false]);
    if(!finalBlock?.hash||String(finalBlock.hash).toLowerCase()!==receipt.blockHash.toLowerCase())
     throw Error('CHECKIN_BLOCK_CHANGED');
-   return {hash:receipt.hash,at,accrualPerformed:false};
+   return {hash:receipt.hash,at,eligible,accrualPerformed:false};
   }catch{
    throw Error('Check-in transaction '+receipt.hash+' was confirmed but its record could not be verified. Check wallet history before retrying.');
   }

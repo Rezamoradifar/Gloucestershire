@@ -3,12 +3,12 @@ import {ArrowRight,Clock3,RefreshCw,ShieldCheck} from 'lucide-react';
 import type {V3Snapshot} from './v3-chain';
 import {v3Countdown,v3CycleView,V3_PERIOD_SECONDS} from './v3-cycle';
 import {V3_HOURLY_TEST} from './v3-site-config';
-import {formatV3Amount as money} from './v3-format';
+import {formatV3Amount as money,v3TierName} from './v3-format';
 import DigitalValue from './DigitalValue';
 import {formatUtcTime} from './utc-time';
 
-export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnabled=false,onStatus,checking=false,sponsorIssue}:{
- view:V3Snapshot;busy:boolean;unifiedEnabled?:boolean;onStatus?:()=>void;checking?:boolean;onCheckIn:()=>void;onPositions:()=>void;sponsorIssue?:string;
+export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnabled=false,onStatus,checking=false,sponsorIssue,onSupport}:{
+ view:V3Snapshot;busy:boolean;unifiedEnabled?:boolean;onStatus?:()=>void;checking?:boolean;onCheckIn:()=>void;onPositions:()=>void;sponsorIssue?:string;onSupport?:()=>void;
 }){
  const now=useV3ChainClock(view);
  const elapsed=now-view.asOf;
@@ -33,7 +33,7 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
  const due=remaining===0;
  // A recent check-in alone does not prove contract eligibility. A snapshot can
  // also expire locally before the next verified block refresh.
- const needsCapital=view.dailyPlan&&(view.capital<10n*10n**18n||(view.capital>50000n*10n**18n&&!view.vipKyc));
+ const needsCapital=(view.portfolio||view.dailyPlan)&&(view.capital<10n*10n**18n||(view.capital>50000n*10n**18n&&!view.vipKyc));
  const active=view.eligible&&cycle.activityRemaining>0&&!view.paused;
  const activityReason=view.paused?'The test contract is paused.':
   !view.registered?'Register this test wallet first.':
@@ -54,16 +54,19 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
     </div>;
  if(view.portfolio){
   const expiry=view.lastCheckIn?view.lastCheckIn+86400:null;
+  const keeperLow=view.keeper?.gasWei!=null&&view.keeper.gasWei<1000000000000000n;
+  const dueStatus=!active?'Waiting for account eligibility':keeperLow?'Waiting for platform gas':'Due for keeper verification';
   const activityDisabled=busy||needsCapital||!unifiedEnabled||!view.registered||view.suspended||view.paused||checkInWait>0;
   return <section className="gv3-cycle gdp-timing" aria-labelledby="portfolio-timing-title">
-   <header><h2 id="portfolio-timing-title">Account timing</h2>
+   <header><div><h2 id="portfolio-timing-title" tabIndex={-1}>Account timing</h2>
+    {view.registered&&Number.isInteger(view.tier)&&<strong>Plan {view.tier+1} · {v3TierName(view.tier)}</strong>}</div>
     <button type="button" className="gdp-free-check" aria-busy={checking} disabled={checking} onClick={onStatus}>
      <RefreshCw size={16} aria-hidden="true"/>{checking?'Checking status…':'Check status · Free'}</button></header>
    <div className="gdp-clocks">
     <div className="gdp-clock"><h3><Clock3 size={17} aria-hidden="true"/>Next earnings cycle</h3>
      <div role="timer" aria-live="off" aria-label="Earnings countdown">
       <DigitalValue size="clock" value={remaining===null?'--:--:--':v3Countdown(remaining)}/></div>
-     <p>{remaining===null?'Starts with an active deposit':due?'Due for keeper verification':formatUtcTime(cycle.nextAt!)}</p>
+     <p>{remaining===null?'Starts with an active deposit':due?dueStatus:formatUtcTime(cycle.nextAt!)}</p>
      <small>{hourly?'1-hour test cycle':'24-hour cycle'}{partial?' · Loaded additions only':''}</small>
     </div>
     <div className="gdp-clock gdp-activity-clock" data-active={active}><h3><ShieldCheck size={17} aria-hidden="true"/>24-hour activity</h3>
@@ -75,7 +78,9 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
    </div>
    <div className="gdp-timing-actions"><span>{checkInWait>0?'Renewal opens '+formatUtcTime(view.lastCheckIn+3600):'Viewing status uses no gas or signature.'}</span>
     <button type="button" disabled={activityDisabled} onClick={onCheckIn}>Renew activity · Free</button></div>
-   {sponsorIssue&&<p className="gdp-sponsor-status" role="status">{sponsorIssue}</p>}
+   {keeperLow&&<p className="gdp-sponsor-status">Automatic earnings are waiting for the platform to fund its keeper.</p>}
+   {sponsorIssue&&<div className="gdp-sponsor-status" role="status"><p>{sponsorIssue}</p>
+    {onSupport&&<button type="button" onClick={onSupport}>Contact support about renewal</button>}</div>}
    <details><summary>Cycle estimate and positions</summary>{forecast}
     <button type="button" onClick={onPositions}>View investment account <ArrowRight size={15}/></button></details>
   </section>;

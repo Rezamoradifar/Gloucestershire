@@ -94,6 +94,12 @@ export default function V3ClassicOverview(props:Props){
      <div className="gv1-plan-figure"><span className="gv1-plan-symbol">◆</span><div>
       <strong><DigitalValue value={view?String(view.dailyRateBps/100):'—'} unit="%"/></strong><small>{V3_HOURLY_TEST?'Rate per eligible one-hour test cycle':'Rate per eligible 24-hour cycle'}</small></div></div>
      <div className="gv1-plan-detail"><span>Recorded capital value</span><b>{view?money(view.capital):'—'} USDT</b></div>
+     {view?.portfolio&&view.registered&&<p className="gv2-small">Your principal sets the plan automatically. Qualified directs and volume unlock the higher earnings rate within this plan.</p>}
+     {view?.portfolio&&view.registered&&<a className="gv1-text-button" href="#portfolio-timing-title" onClick={event=>{
+      event.preventDefault();
+      const heading=document.getElementById('portfolio-timing-title');
+      heading?.focus();heading?.scrollIntoView({block:'center'});
+     }}>View activity and renew</a>}
      <div className="gv1-plan-detail"><span>Qualified directs</span><b>{view?`${view.qualifiedDirects} / ${view.requiredDirects}`:'—'}</b></div>
      <div className="gv1-plan-detail"><span>Eligible volume</span><b>{view?`${money(view.qualifiedVolume)} / ${money(view.requiredVolume)}`:'—'}</b></div>
      <button type="button" className="gv1-text-button" onClick={onNetwork}>Explore referral network <ArrowRight size={15}/></button>

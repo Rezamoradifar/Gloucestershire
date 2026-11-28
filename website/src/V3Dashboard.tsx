@@ -495,7 +495,7 @@ export default function V3Dashboard(){
   try{
    const result=await sendV3UnifiedCheckIn(p,wallet,config,{enabled:unifiedEnabled,onProgress:report});
    tracker.complete();setSponsorIssue(null);setTxHash(result.hash);
-   setNotice(sponsored?'Activity renewed. Your wallet paid zero gas.':'Test check-in confirmed. Eligible claims require separate accrual.');
+   setNotice(sponsored?(result.eligible?'Activity renewed. Your wallet paid zero gas.':'Activity recorded with zero gas. Earnings eligibility is still pending.'):'Test check-in confirmed. Eligible claims require separate accrual.');
    await refresh();
   }catch(e){const message=e instanceof Error?e.message:'V3 check-in not confirmed.';setNotice('');
    if(sponsored&&reviewKey&&e instanceof SponsorUnavailable)setSponsorIssue({scope:reviewKey,message});
@@ -646,7 +646,7 @@ export default function V3Dashboard(){
   if(accountWithdrawal)setWithdrawalAmount(nextValue);
  };
  const portfolioTiming=view?.portfolio?<V3CycleCard view={view} busy={busy||reviewRequired||unifiedReadOnly}
-  onStatus={()=>void refresh()} checking={loading} onCheckIn={checkIn} onPositions={()=>navigate('positions')}
+  onSupport={()=>navigate('tickets')} onStatus={()=>void refresh()} checking={loading} onCheckIn={checkIn} onPositions={()=>navigate('positions')}
   sponsorIssue={sponsorIssue?.scope===reviewKey?sponsorIssue?.message:undefined}
   unifiedEnabled={unifiedEnabled}/>:null;
  return <div className="gv2 shell gv2-classic gv3-workspace" dir="ltr">

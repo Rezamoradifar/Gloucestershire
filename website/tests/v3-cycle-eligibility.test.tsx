@@ -28,6 +28,17 @@ describe('V3 cycle eligibility presentation',()=>{
   const html=render({eligible:false,capital:parseEther('1')});
   expect(html).toContain('A minimum of 10 USDT principal is required');
  });
+ it('keeps the Pro tier visible after expiry and distinguishes both blockers for a due lot',()=>{
+  const account={portfolio:true as const,tier:3,capital:parseEther('49000'),asOf:100000,lastCheckIn:1000,
+   keeper:{operator:'keeper',gasWei:800000000000000n},
+   unifiedPage:{start:0,totalLots:1,lots:[{principal:parseEther('49000'),basis:0n,lastAccruedAt:90000}]}};
+  const draw=(active:boolean)=>renderToStaticMarkup(<V3CycleCard view={{...base,...account,
+   lastCheckIn:active?95000:1000,eligible:active} as V3Snapshot} busy={false} unifiedEnabled onCheckIn={()=>{}} onPositions={()=>{}}/>);
+  expect(draw(false)).toContain('Plan 4 · Pro');
+  expect(draw(false)).toContain('Waiting for account eligibility');
+  expect(draw(false)).toContain('platform to fund its keeper');
+  expect(draw(true)).toContain('Waiting for platform gas');
+ });
  it('labels the accelerated hourly rate only for the hourly build',()=>{
   const html=render();
   expect(html).toContain('Account eligible');

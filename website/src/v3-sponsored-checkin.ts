@@ -25,7 +25,9 @@ export async function sendSponsoredCheckIn(provider:Eip1193Provider,wallet:strin
  let quote;
  try{quote=await sponsorRpc('pm_isSponsorable',[call]);}
  catch{throw new SponsorUnavailable('The renewal sponsor is unavailable. No transaction was sent.');}
- if(quote?.sponsorable!==true)throw new SponsorUnavailable('A funded sponsor is required for free renewal. No transaction was sent.');
+ // BSC's published response uses Sponsorable; the public relay also returns sponsorable.
+ const decisions=[quote?.sponsorable,quote?.Sponsorable].filter(value=>value!==undefined);
+ if(!decisions.length||!decisions.every(value=>value===true))throw new SponsorUnavailable('A funded sponsor is required for free renewal. No transaction was sent.');
  await checkWalletStillSelected(provider,from);
  const transaction={...call,chainId:'0x61',type:'0x0',nonce:toQuantity(nonce),gasPrice:'0x0'};
  const notify=(step:'signature'|'verification',hash?:string)=>{

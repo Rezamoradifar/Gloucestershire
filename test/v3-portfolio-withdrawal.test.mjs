@@ -67,6 +67,24 @@ test('a portfolio request reserves, releases and pays one itemized amount', {tim
    assert.equal(p.daily,earnings[0]);assert.equal(p.reservedProfit,0n);assert.equal(p.reservedPrincipal,0n);
    assert.equal(u.pendingRequest,false);
   }
+  await scenario('Pro survives expiry and resumes earnings after an eligible renewal',async()=>{
+   await mined(token.mint(who,units(9001)));
+   await mined(token.connect(member).approve(vault.target,units(9001)));
+   await mined(account.deposit(units(9001),ZeroAddress,{gasLimit:7000000}));
+   assert.equal(await vault.tierOf(who),3n);
+   await advance(86401);
+   assert.equal(await vault.isEligible(who),false);
+   await assert.rejects(vault.accrueReinvestmentPage.staticCall(who,0,2));
+   const principal=(await user()).capital;
+   const before=(await book.position(who)).daily;
+   await mined(account.checkIn());
+   assert.equal(await vault.isEligible(who),true);
+   assert.equal(await vault.tierOf(who),3n);
+   assert.equal((await user()).capital,principal);
+   assert.equal((await book.position(who)).daily,before);
+   await mined(vault.accrueReinvestmentPage(who,0,2,{gasLimit:3000000}));
+   assert.ok((await book.position(who)).daily>before);
+  });
   await scenario('locked principal and stale splits roll back every ledger',async()=>{
    await assert.rejects(account.requestAccountWithdrawal.staticCall(mixed,0,0));
    await assert.rejects(account.requestAccountWithdrawal.staticCall([units(8),...earnings.slice(1)],0,0));
