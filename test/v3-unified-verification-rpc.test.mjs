@@ -9,6 +9,8 @@ const primary = 'https://bsc-testnet-rpc.publicnode.com';
 const alternate = 'https://bsc-prebsc-dataseed.bnbchain.org';
 const dRpc = 'https://bsc-testnet.drpc.org';
 const last = 'https://bnb-testnet.api.onfinality.io/public';
+const omnia = 'https://endpoints.omniatech.io/v1/bsc/testnet/public';
+const zan = 'https://api.zan.top/bsc-testnet';
 const official = 'https://bsc-testnet-dataseed.bnbchain.org';
 const backup = 'https://bsc-testnet.bnbchain.org';
 const privateUrl = 'https://archive.example.invalid/testnet/private-credential?token=private-value';
@@ -159,7 +161,7 @@ test('a nested TCP failure late in verification restarts the full proof read on 
 });
 
 test('retries HTTP throttling and transient upstream errors', async () => {
-  for (const statusCode of [429, 503]) {
+  for (const statusCode of [404, 429, 503]) {
     const {opened, closed, createProvider} = trackProviders();
     const result = await withUnifiedReadRpc(primary, 'post-build', async ({url}) => {
       if (url === primary) throw Object.assign(new Error('HTTP request failed'),
@@ -208,8 +210,36 @@ test('exhausted independent proof readers leave verification failed and never us
   await assert.rejects(withUnifiedReadRpc(primary, 'existing-proof', async () => {
     throw connectionTimeout();
   }, createProvider), /UNIFIED_VERIFICATION_RPC_UNAVAILABLE/);
-  assert.deepEqual(opened, [primary, dRpc, last]);
+  assert.deepEqual(opened, [primary, dRpc, last, omnia, zan]);
   assert.deepEqual(closed, opened);
+});
+
+test('pre-deploy-check can complete on a new independent reader after the original three are unavailable', async () => {
+  const {opened, closed, createProvider} = trackProviders();
+  const result = await withUnifiedReadRpc(primary, 'pre-deploy-check', async ({url}) => {
+    if (url !== omnia) throw Object.assign(Error('upstream unavailable'), {
+      code:'SERVER_ERROR', response:{statusCode:url === dRpc ? 408 : 429},
+    });
+    return 'independent preflight passed';
+  }, createProvider, {wait: () => assert.fail('A healthy fallback does not require waiting')});
+  assert.equal(result, 'independent preflight passed');
+  assert.deepEqual(opened, [primary, dRpc, last, omnia]);
+  assert.deepEqual(closed, opened);
+});
+
+test('pre-deploy-check retries a complete read after a temporary outage', async () => {
+  const {opened, closed, createProvider} = trackProviders(), waits = [];
+  const pool = [primary, dRpc, last, omnia, zan];
+  const result = await withUnifiedReadRpc(primary, 'pre-deploy-check', async ({url}) => {
+    if (opened.length <= pool.length) throw Object.assign(Error('upstream unavailable'), {
+      code:'SERVER_ERROR', response:{statusCode:429, headers:{'retry-after':'12'}},
+    });
+    return url;
+  }, createProvider, {wait: async value => { waits.push(value); }});
+  assert.equal(result, primary);
+  assert.deepEqual(opened, [...pool, primary]);
+  assert.deepEqual(closed, opened);
+  assert.deepEqual(waits, [12000]);
 });
 
 test('the build can start on the worker RPC and redo its reads on independent providers', async t => {
@@ -233,6 +263,7 @@ test('the build can start on the worker RPC and redo its reads on independent pr
 
 test('a brief outage across all build readers restarts the full callback after backoff', async t => {
   const {opened, closed, createProvider} = trackProviders();
+  const pool = [official, alternate, primary, dRpc, last, omnia, zan, backup];
   let calls = 0, backoff = 0;
   const log = t.mock.method(console, 'error', () => {});
   const result = await withUnifiedReadRpc(official, 'post-build', async ({url}) => {
@@ -240,14 +271,17 @@ test('a brief outage across all build readers restarts the full callback after b
     if (calls === 1) throw Object.assign(Error('HTTP throttle'), {
       code:'SERVER_ERROR', response:{statusCode:429, headers:{'retry-after':'90'}},
     });
-    if (calls <= 6) throw Object.assign(new Error('upstream throttle'), {
+    if (calls === 2) throw Object.assign(Error('HTTP throttle'), {
+      code:'SERVER_ERROR', response:{statusCode:429, headers:{'retry-after':'17'}},
+    });
+    if (calls <= pool.length) throw Object.assign(new Error('upstream throttle'), {
       code:'UNKNOWN_ERROR', error:{code:-32029, message:'Too Many Requests'},
     });
     return url;
   }, createProvider, {wait: async ms => { backoff = ms; }});
-  assert.equal(result, official);
-  assert.deepEqual(opened, [official, alternate, primary, dRpc, last, backup, official]);
-  assert.equal(backoff, 30000);
+  assert.equal(result, alternate);
+  assert.deepEqual(opened, [...pool, alternate]);
+  assert.equal(backoff, 17000);
   assert.deepEqual(closed, opened);
   assert.ok(log.mock.calls.some(call => call.arguments[0].includes('reason=RPC_RATE_LIMIT')));
   assert.ok(log.mock.calls.some(call => call.arguments[0] === 'UNIFIED_VERIFICATION_RPC_RETRY phase=post-build'));

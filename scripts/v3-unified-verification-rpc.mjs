@@ -7,6 +7,8 @@ import {readZeroArchiveCandidate} from './zero-archive-candidate.mjs';
 const publicNode = 'https://bsc-testnet-rpc.publicnode.com';
 const dRpc = 'https://bsc-testnet.drpc.org';
 const onFinality = 'https://bnb-testnet.api.onfinality.io/public';
+const omnia = 'https://endpoints.omniatech.io/v1/bsc/testnet/public';
+const zan = 'https://api.zan.top/bsc-testnet';
 const deploymentRpc = 'https://bsc-testnet-dataseed.bnbchain.org';
 const preBsc = 'https://bsc-prebsc-dataseed.bnbchain.org';
 const bnbChainReaders = [deploymentRpc, preBsc, 'https://bsc-testnet.bnbchain.org'];
@@ -34,7 +36,7 @@ export function transportReason(error) {
   if (error.code === 'PRIVATE_RPC_REDIRECT') return 'REDIRECT';
   if (error.code === 'SERVER_ERROR') {
     const status = error.response?.statusCode;
-    if (Number.isInteger(status) && (status === 401 || status === 403 || status === 408 || status === 429 || (status >= 500 && status < 600))) {
+    if (Number.isInteger(status) && ([401, 403, 404, 408, 429].includes(status) || (status >= 500 && status < 600))) {
       return 'HTTP_' + status;
     }
   }
@@ -91,8 +93,7 @@ const workerReads = new Set([
   'eth_getTransactionCount', 'eth_getTransactionReceipt',
 ]);
 
-function workerRetryDelay(error, attempt) {
-  const fallback = 1000 * (2 ** attempt);
+function rpcRetryDelay(error, fallback) {
   const header = error.response?.headers?.['retry-after'];
   if (!header) return fallback;
   const ms = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
@@ -140,7 +141,7 @@ export class WorkerRpcProvider extends JsonRpcProvider {
       } catch (error) {
         const reason = transportReason(error);
         if (reason !== 'HTTP_429' && reason !== 'RPC_RATE_LIMIT') throw error;
-        const wait = workerRetryDelay(error, attempt);
+        const wait = rpcRetryDelay(error, 1000 * (2 ** attempt));
         // Only allowlisted reads can repeat in this process. Leave a cooldown
         // for the next timer invocation before handing off to journal recovery.
         if (!workerReads.has(payload.method) || attempt >= 2 || wait > 30000) {
@@ -181,18 +182,21 @@ export async function withUnifiedReadRpc(preferred, phase, read, createProvider 
   if (!allowedPrimary.has(preferred)) throw Error('UNIFIED_VERIFICATION_RPC_NOT_ALLOWED');
   const independent = phase === 'existing-proof' || phase === 'pre-deploy-check';
   const managed = readPrivateRpc();
-  const endpoints = new Set([managed, preferred, preBsc, publicNode, dRpc, onFinality, ...bnbChainReaders].filter(url =>
+  const endpoints = new Set([managed, preferred, preBsc, publicNode, dRpc, onFinality, omnia, zan, ...bnbChainReaders].filter(url =>
     url && !(independent && deploymentHosts.has(new URL(url).hostname.replace(/\.$/, '')))));
-  // The existing-proof command is retried by the install shell. In build phases
-  // retry the read here so a brief outage does not discard a completed build.
-  const rounds = ['pre-build', 'post-build', 'primary-build'].includes(phase) ? 2 : 1;
+  // The shell retries existing proofs. Retry a complete read after transient
+  // failures during preflight and builds while preserving the proof checks.
+  const rounds = ['pre-deploy-check', 'pre-build', 'post-build', 'primary-build'].includes(phase) ? 2 : 1;
+  const deferred = new Set();
   let backoff = 10000;
   for (let round = 0; round < rounds; round++) {
     if (round > 0) {
+      if (deferred.size === endpoints.size) break;
       console.error('UNIFIED_VERIFICATION_RPC_RETRY phase=' + phase);
       await wait(backoff);
     }
     for (const url of endpoints) {
+      if (deferred.has(url)) continue;
       const isPrivate = url === managed;
       const attempt = new AbortController();
       let provider;
@@ -208,12 +212,12 @@ export async function withUnifiedReadRpc(preferred, phase, read, createProvider 
             ? error.message : 'UNIFIED_PRIVATE_RPC_VERIFICATION_FAILED');
           throw error;
         }
-        if (reason === 'HTTP_429') {
-          const retryAfter = error.response?.headers?.['retry-after'];
-          if (typeof retryAfter === 'string' && /^\d{1,6}$/.test(retryAfter)) {
-            backoff = Math.max(backoff, Math.min(30000, Number(retryAfter) * 1000));
-          }
+        if (reason === 'HTTP_429' || reason === 'RPC_RATE_LIMIT') {
+          const retryAfter = rpcRetryDelay(error, 10000);
+          if (retryAfter > 30000) deferred.add(url);
+          else backoff = Math.max(backoff, retryAfter);
         }
+        if (['HTTP_401', 'HTTP_403', 'HTTP_404'].includes(reason)) deferred.add(url);
         console.error('UNIFIED_VERIFICATION_RPC_UNREACHABLE phase=' + phase + ' endpoint=' + (isPrivate ? 'managed-archive' : url) + ' reason=' + reason);
       } finally {
         attempt.abort();
