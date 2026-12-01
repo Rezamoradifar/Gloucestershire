@@ -177,7 +177,9 @@ install_and_apply() {
   esac
   # Both locked dependency trees, the fresh npm cache and build output use this filesystem.
   check_capacity "$work" "$build_inodes" 2097152
-  check_capacity /var/lib 2000 65536
+  local host_inodes=2000
+  if [[ $route_name == server-policy-test ]]; then host_inodes=1500; fi
+  check_capacity /var/lib "$host_inodes" 65536
   check_site_target "$work"
   export npm_config_cache="$work/npm-cache"
   npm ci --ignore-scripts --no-audit --no-fund
@@ -198,7 +200,10 @@ install_with_available_storage() (
 
   # The primary portfolio installers measure their worker, API and site copies at
   # their destinations. The host only needs two entries to set up this private mount.
-  if [[ $3 == server-activation-test || $3 == server-policy-test || ( $3 == portfolio-test && ( ${5:-} == --primary || ${5:-} == --primary-with-commerce || ${5:-} == --primary-site-only ) ) ]]; then
+  if [[ $3 == server-policy-test ]]; then
+    before_image=1502
+    after_image=1500
+  elif [[ $3 == server-activation-test || ( $3 == portfolio-test && ( ${5:-} == --primary || ${5:-} == --primary-with-commerce || ${5:-} == --primary-site-only ) ) ]]; then
     before_image=2002
     after_image=2000
   fi

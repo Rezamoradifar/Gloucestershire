@@ -91,25 +91,7 @@ def plan_dependency_links(source, roots, device):
     return links
 
 
-def copy_with_shared_dependencies(destination, source, candidates):
-    source, destination = Path(source), Path(destination)
-    parent = destination.parent
-    dependencies = source / 'node_modules'
-    if (source.is_symlink() or not source.is_dir() or dependencies.is_symlink()
-            or not dependencies.is_dir() or destination.is_symlink()
-            or (destination.exists() and (not destination.is_dir() or any(destination.iterdir())))):
-        raise ValueError('Unsafe release copy paths')
-    roots = [path.resolve() for path in map(Path, candidates) if path.is_dir() and not path.is_symlink()]
-    directory = destination if destination.exists() else parent
-    links = plan_dependency_links(dependencies, roots, directory.stat().st_dev)
-    # Only new inodes count toward the copy budget. Directories, symlinks,
-    # and files that cannot be shared keep their normal cost.
-    check_entries(directory, tree_entries(source) - len(links))
-    destination.mkdir(exist_ok=True)
-    entries = [str(entry) for entry in source.iterdir() if entry != dependencies]
-    if entries:
-        subprocess.run(['cp', '-a', '--', *entries, str(destination)], check=True)
-
+def copy_linked_tree(source, target, links, *, dirs_exist_ok=False):
     def copy_file(src, dst):
         existing = links.get(Path(src))
         if existing is not None:
@@ -122,28 +104,54 @@ def copy_with_shared_dependencies(destination, source, candidates):
         shutil.copystat(src, dst)
         return dst
 
-    target = destination / 'node_modules'
-    shutil.copytree(dependencies, target, symlinks=True, copy_function=copy_file)
+    shutil.copytree(source, target, symlinks=True, copy_function=copy_file, dirs_exist_ok=dirs_exist_ok)
     if os.geteuid() == 0:
-        for directory, folders, filenames in os.walk(dependencies):
+        for directory, folders, filenames in os.walk(source):
             root = Path(directory)
             for path in (root, *(root / name for name in folders + filenames if (root / name).is_symlink())):
                 info = path.lstat()
-                copied = target / path.relative_to(dependencies)
+                copied = target / path.relative_to(source)
                 owner = copied.lstat()
                 if (owner.st_uid, owner.st_gid) != (info.st_uid, info.st_gid):
                     os.chown(copied, info.st_uid, info.st_gid, follow_symlinks=False)
                     if stat.S_ISDIR(info.st_mode):
                         os.chmod(copied, stat.S_IMODE(info.st_mode))
-    shutil.copystat(source, destination, follow_symlinks=False)
+
+
+def copy_release(destination, source, candidates, *, dependencies_only=False):
+    source, destination = Path(source), Path(destination)
+    link_source = source / 'node_modules' if dependencies_only else source
+    if (source.is_symlink() or not source.is_dir() or link_source.is_symlink()
+            or not link_source.is_dir() or destination.is_symlink()
+            or (destination.exists() and (not destination.is_dir() or any(destination.iterdir())))):
+        raise ValueError('Unsafe release copy paths')
+    roots = [path.resolve() for path in map(Path, candidates) if path.is_dir() and not path.is_symlink()]
+    directory = destination if destination.exists() else destination.parent
+    links = plan_dependency_links(link_source, roots, directory.stat().st_dev)
+    # Count only entries that allocate new inodes. Never change a shared file
+    # after staging it. Both source releases remain independently usable.
+    check_entries(directory, tree_entries(source) - len(links) - int(destination.exists()))
+    if dependencies_only:
+        destination.mkdir(exist_ok=True)
+        entries = [str(entry) for entry in source.iterdir() if entry != link_source]
+        if entries:
+            subprocess.run(['cp', '-a', '--', *entries, str(destination)], check=True)
+        copy_linked_tree(link_source, destination / 'node_modules', links)
+        shutil.copystat(source, destination, follow_symlinks=False)
+    else:
+        copy_linked_tree(source, destination, links, dirs_exist_ok=destination.exists())
     print(f'UNIFIED_SHARED_RUNTIME_FILES={len(links)}')
+
+
+def copy_with_shared_dependencies(destination, source, candidates):
+    copy_release(destination, source, candidates, dependencies_only=True)
 
 
 if __name__ == '__main__':
     args = sys.argv[1:]
     try:
-        if len(args) >= 3 and args[0] == '--copy-shared-dependencies':
-            copy_with_shared_dependencies(args[1], args[2], args[3:])
+        if len(args) >= 3 and args[0] in ('--copy-shared-dependencies', '--copy-shared-tree'):
+            copy_release(args[1], args[2], args[3:], dependencies_only=args[0] == '--copy-shared-dependencies')
         elif not args or len(args) % 2:
             sys.exit('Usage: check-v3-install-inodes.py DESTINATION SOURCE [DESTINATION SOURCE ...]')
         else:

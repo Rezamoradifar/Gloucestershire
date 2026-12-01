@@ -182,12 +182,15 @@ for root,dirs,files in os.walk(sys.argv[1],followlinks=False):
   if not (stat.S_ISDIR(st.st_mode) or stat.S_ISREG(st.st_mode)):
    raise SystemExit('UNIFIED_SITE_BUILD_UNSAFE_FILE')
 PYCODE
-if [[ $route_name == server-policy-test ]]; then
- python3 scripts/check-v3-install-inodes.py "$site_root" "$dist"
-fi
 stage=$(mktemp -d "$site_root/.$route_name-stage.XXXXXXXX")
-cp -a "$dist/." "$stage/"
-chmod -R u=rwX,go=rX "$stage"
+if [[ $route_name == server-policy-test ]]; then
+ chmod -R u=rwX,go=rX "$dist"
+ # Reuse only matching files from the verified previous isolated route.
+ python3 scripts/check-v3-install-inodes.py --copy-shared-tree "$stage" "$dist" "$target"
+else
+ cp -a "$dist/." "$stage/"
+ chmod -R u=rwX,go=rX "$stage"
+fi
 if [[ $mode != --install-status ]]; then python3 "$publisher" mark "$stage" "$target" "$status_html" none "${profile[@]}"; fi
 target_inode=$(stat -c '%d:%i' "$stage")
 # Keep the previous status page at stage until the new preview passes all HTTP checks.

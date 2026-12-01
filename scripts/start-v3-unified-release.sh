@@ -34,8 +34,10 @@ install_from_github() (
     if (( inodes < 95000 )); then
       kib=$(df -Pk -- "$parent" | awk 'NR==2 {print $4}')
       [[ $kib =~ ^[0-9]+$ ]] || { echo UNIFIED_FILESYSTEM_USAGE_UNAVAILABLE >&2; exit 1; }
-      if (( inodes < 2002 || kib < 4194304 )); then
-        printf 'UNIFIED_INSUFFICIENT_CAPACITY path=%s free_inodes=%s required_inodes=2002 free_KiB=%s required_KiB=4194304\n' \
+      # The private build consumes two host entries. Each release copy checks
+      # its actual new entries against the 1500-inode host reserve.
+      if (( inodes < 1502 || kib < 4194304 )); then
+        printf 'UNIFIED_INSUFFICIENT_CAPACITY path=%s free_inodes=%s required_inodes=1502 free_KiB=%s required_KiB=4194304\n' \
           "$parent" "$inodes" "$kib" >&2
         exit 1
       fi

@@ -122,17 +122,17 @@ esac''')
         self.assertFalse(self.log.exists())
 
     def test_server_policy_fits_reported_host_by_mounting_before_checkout(self):
-        self.env.update(INODES="3140", APPLY_STATUS="42")
-        result = self.invoke(PIN, "--server-policy", "--deploy-testnet")
+        self.env.update(INODES="1920", APPLY_STATUS="42")
+        result = self.invoke(PIN, "--server-policy")
         self.assertEqual(result.returncode, 42, result.stderr)
         self.assertIn("UNIFIED_USING_PRIVATE_INODE_WORKSPACE_BEFORE_CHECKOUT", result.stdout)
         self.assertEqual(Path(self.env["BOOT_LOG"]).read_text().splitlines(),
                          ["image", "ext4", "mount", "checkout"])
-        self.assertEqual(self.log.read_text().split()[2:], ["--server-policy", "--deploy-testnet"])
+        self.assertEqual(self.log.read_text().split()[2:], ["--server-policy"])
         self.assertEqual(list(self.stages.iterdir()), [])
 
     def test_server_policy_rejects_an_actual_shortfall_before_allocating_resources(self):
-        for limits in [dict(INODES="1921"), dict(INODES="3140", KIB="4194303")]:
+        for limits in [dict(INODES="1501"), dict(INODES="1920", KIB="4194303")]:
             with self.subTest(limits=limits):
                 self.env.update(INODES="95000", KIB="5770732")
                 self.env.update(limits)

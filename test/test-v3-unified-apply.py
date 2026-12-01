@@ -429,6 +429,13 @@ install_with_available_storage "$WORK" "$REVISION" "${TEST_ROUTE:-single-capital
         self.assertEqual(args, [REVISION, 'portfolio-test', '/var/lib/example/proof.json', '--primary-site-only'])
         self.assert_clean()
 
+    def test_server_policy_accepts_reported_capacity_and_checks_each_copy_later(self):
+        result = self.invoke(TEST_ROUTE='server-policy-test', TEST_OPTION='', TEST_INODES='1920',
+                             TEST_KIB='5750304', MOCK_MOUNT='1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("UNIFIED_USING_PRIVATE_INODE_WORKSPACE", result.stdout)
+        self.assert_clean()
+
 
 class PersistentCopyCapacity(unittest.TestCase):
     def test_shared_filesystem_counts_route_site_and_backup_and_leaves_existing_files(self):
@@ -489,6 +496,31 @@ class PersistentCopyCapacity(unittest.TestCase):
             self.assertTrue((staged/'symlink').is_symlink())
             self.assertEqual((destination/'.release').read_text(), 'pinned')
             self.assertEqual(destination.stat().st_mode & 0o777, 0o755)
+
+    def test_release_copy_reuses_exact_immutable_files_and_keeps_changed_assets_independent(self):
+        spec = util.spec_from_file_location('install_capacity', SOURCE.with_name('check-v3-install-inodes.py'))
+        capacity = util.module_from_spec(spec)
+        spec.loader.exec_module(capacity)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source, previous, stage = (root / name for name in ('build', 'previous', 'stage'))
+            for tree in (source, previous):
+                (tree / 'assets').mkdir(parents=True)
+                (tree / 'assets' / 'font.woff2').write_bytes(b'shared')
+                (tree / 'index.html').write_text(tree.name)
+            stage.mkdir(mode=0o700)
+            # One directory and one changed file need new inodes. The stage
+            # itself already exists and the font matches the current release.
+            with patch.object(capacity.os, 'statvfs', return_value=SimpleNamespace(f_favail=1501)):
+                with self.assertRaisesRegex(ValueError, 'copy_entries=2 required_inodes=1502'):
+                    capacity.copy_release(stage, source, [previous])
+            self.assertEqual(list(stage.iterdir()), [])
+            with patch.object(capacity.os, 'statvfs', return_value=SimpleNamespace(f_favail=1502)):
+                capacity.copy_release(stage, source, [previous])
+            self.assertTrue((stage/'assets/font.woff2').samefile(previous/'assets/font.woff2'))
+            self.assertFalse((stage/'index.html').samefile(previous/'index.html'))
+            self.assertEqual((stage/'index.html').read_text(), 'build')
+            self.assertEqual((previous/'index.html').read_text(), 'previous')
 
 
 class WorkerGasInstallation(unittest.TestCase):
