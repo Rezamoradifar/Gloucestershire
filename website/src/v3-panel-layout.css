@@ -1,0 +1,575 @@
+/* V10 test workspace */
+:root .gv3-workspace.gv3-panel-refresh {
+  --panel-base: #09111d;
+  --panel-nav: #0c1523;
+  --panel-surface: #111d2d;
+  --panel-surface-inset: #0d1726;
+  --panel-line: #283b50;
+  --panel-text: #f0f5fc;
+  --panel-muted: #a7b9cd;
+  --panel-accent: #83e9d8;
+  --panel-accent-wash: #163335;
+  --panel-on-accent: #0a2825;
+  --panel-warm: #efd295;
+  --panel-radius: 16px;
+  --panel-gap: clamp(12px, 1.6vw, 22px);
+  --glass-edge: #eff5ff08;
+  --glass-shadow: 0 7px 22px #03091036;
+  --glass-aura: #1d416124;
+  --glass-haze: #21344929;
+  --glass-hero-shade: linear-gradient(90deg, #102333 10%, #102734ed 51%, #13314548 100%);
+}
+
+:root .gv3-workspace.gv3-panel-refresh,
+:root[data-theme='light'] .gv3-workspace.gv3-panel-refresh {
+  --glass-ink: var(--panel-text);
+  --glass-muted: var(--panel-muted);
+  --glass-line: var(--panel-line);
+  --glass-accent: var(--panel-accent);
+  --glass-warm: var(--panel-warm);
+  --glass-on-accent: var(--panel-on-accent);
+  --glass-bg: var(--panel-base);
+  --glass-nav: var(--panel-nav);
+  --glass-surface: var(--panel-surface);
+  --glass-inset: var(--panel-surface-inset);
+  --glass-tab: var(--panel-accent-wash);
+}
+
+:root[data-theme='light'] .gv3-workspace.gv3-panel-refresh {
+  --panel-base: #edf3fa;
+  --panel-nav: #fbfdff;
+  --panel-surface: #fff;
+  --panel-surface-inset: #f2f6fb;
+  --panel-line: #cedae7;
+  --panel-text: #172a41;
+  --panel-muted: #4a6078;
+  --panel-accent: #12675e;
+  --panel-accent-wash: #e3f2ef;
+  --panel-on-accent: #fff;
+  --panel-warm: #79500e;
+  --glass-edge: #ffffffa6;
+  --glass-shadow: 0 7px 20px #29446312;
+  --glass-aura: #d3e6ee57;
+  --glass-haze: #e4e9f570;
+  --glass-hero-shade: linear-gradient(90deg, #eef7fa 10%, #e8f3f5ef 56%, #f7fbfe45 100%);
+}
+
+/* Shell and navigation */
+:root .gv3-panel-refresh.gv2-classic .gv2-classic-topbar {
+  position: sticky;
+  top: 0;
+  min-height: 64px;
+  gap: 12px;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv3-wallet-address {
+  min-height: 32px;
+  padding-inline: 8px;
+  border-radius: 9px;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv2-wrap {
+  max-width: 1320px;
+  padding: clamp(17px, 2.45vw, 34px);
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv2-sidebar .brand {
+  margin-bottom: 26px;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv2-sidebar nav button {
+  min-height: 44px;
+  border-radius: 10px;
+  text-align: left;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv2-sidebar nav button.active {
+  border-inline-start: 2px solid var(--panel-accent);
+}
+
+.gv3-panel-refresh :is(.breadcrumb, .gv2-sidebar nav button) > .lucide-chevron-right {
+  transform: none;
+}
+
+.gv3-panel-refresh .gv2-foot {
+  margin-top: clamp(20px, 3vw, 36px);
+  padding-block: 14px 0;
+  border-color: var(--panel-line);
+  font-size: 11px;
+  line-height: 1.55;
+  letter-spacing: 0;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv2-heading {
+  min-height: 0;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 3px 0 15px;
+  margin-bottom: var(--panel-gap);
+  border: 0;
+  border-bottom: 1px solid var(--panel-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+:root .gv3-panel-refresh.gv2-classic[data-panel-tab='overview'] .gv2-heading {
+  min-height: 128px;
+  padding: clamp(16px, 2.5vw, 32px);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--panel-radius);
+  background: var(--panel-surface);
+}
+
+:root .gv3-panel-refresh.gv2-classic:not([data-panel-tab='overview']) .gv2-heading::before {
+  content: none;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv2-heading h1 {
+  margin-block: 4px 5px;
+  font-size: clamp(25px, 3vw, 40px);
+  line-height: 1.12;
+  letter-spacing: -.042em;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv2-heading p {
+  margin-block: 0;
+  color: var(--panel-muted);
+  font-size: 12px;
+  max-width: none;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv2-heading p[role='status'] {
+  margin-top: 6px;
+  color: var(--panel-warm);
+}
+
+.gv3-panel-refresh :is(.gv2-heading > button, .gv2-panel-head button) {
+  min-height: 44px;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv2-heading > button {
+  flex: none;
+  border: 1px solid var(--panel-line);
+  border-radius: 10px;
+  background: var(--panel-surface-inset);
+  color: var(--panel-text);
+}
+
+.gv3-panel-refresh :is(.gv2-panel, .gv1-panel) {
+  padding: clamp(15px, 2.15vw, 25px);
+}
+
+:root .gv3-panel-refresh.gv2-classic :is(.gv1-panel, .gv2-panel, .gv2-metric, .gv3-cycle, .gv3-claims-readout, .gv3-network-hero, .gv3-trading-desk) {
+  border-radius: var(--panel-radius);
+}
+
+.gv3-panel-refresh :is(.gv2-panel, .gv1-panel, .gv3-claims-readout, .gdp-timing) {
+  scroll-margin-top: 78px;
+}
+
+.gv3-panel-refresh .gv2-content > .gv2-panel {
+  margin: var(--panel-gap) 0;
+}
+
+.gv3-panel-refresh .gv3-account-deposit .gv3-input-row {
+  max-width: 42rem;
+}
+
+.gv3-panel-refresh .gv3-account-deposit .gv2-panel-head > span {
+  color: var(--panel-warm);
+}
+
+.gv3-panel-refresh .gv3-account-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv3-account-shortcuts button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px;
+  border: 1px solid var(--panel-line);
+  border-radius: 10px;
+  background: var(--panel-surface);
+  color: var(--panel-text);
+  font-size: 12px;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv3-account-shortcuts button:hover {
+  background: var(--panel-accent-wash);
+}
+
+.gv3-panel-refresh .gv3-account-shortcuts svg {
+  color: var(--panel-accent);
+  flex: none;
+}
+
+.gv3-panel-refresh :is(#account-withdraw-heading, #account-earnings-title) {
+  scroll-margin-top: 78px;
+}
+
+/* Home balance summary */
+.gv3-panel-refresh .gv1-overview {
+  margin: var(--panel-gap) 0;
+}
+
+.gv3-panel-refresh .gv1-section-head {
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.gv3-panel-refresh .gv1-section-head h2 {
+  font-size: 17px;
+  letter-spacing: -.025em;
+}
+
+.gv3-panel-refresh .gv1-section-head p {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.gv3-panel-refresh .gv1-asset-grid {
+  grid-template-columns: minmax(0, 1.28fr) repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv1-asset-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-height: 0;
+  padding: clamp(12px, 1.6vw, 20px);
+  gap: 8px;
+  border-radius: 13px;
+  backdrop-filter: none;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv1-asset-card[data-asset='credit'] {
+  background: linear-gradient(110deg, var(--panel-accent-wash), var(--panel-surface));
+  border-color: color-mix(in srgb, var(--panel-accent) 33%, var(--panel-line));
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv1-card-top {
+  gap: 6px;
+  color: var(--panel-muted);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.gv3-panel-refresh .gv1-card-top svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv1-asset-card > strong {
+  justify-self: start;
+  margin: 0;
+  min-width: 0;
+}
+
+.gv3-panel-refresh .gv3-asset-amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  color: var(--panel-text);
+  font-size: clamp(19px, 2.5vw, 32px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.043em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.gv3-panel-refresh [data-asset='credit'] .gv3-asset-amount {
+  color: var(--panel-accent);
+}
+
+.gv3-panel-refresh .gv3-asset-amount > span {
+  color: var(--panel-muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .035em;
+}
+
+.gv3-panel-refresh .gv1-asset-card small {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.gv3-panel-refresh .gv1-home-grid {
+  gap: var(--panel-gap);
+  margin: var(--panel-gap) 0;
+}
+
+/* Account timing and claims */
+.gv3-panel-refresh .gdp-timing {
+  padding: clamp(14px, 2vw, 24px);
+  margin: var(--panel-gap) 0;
+}
+
+.gv3-panel-refresh .gdp-timing header strong {
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--panel-muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.gv3-panel-refresh .gdp-clocks {
+  grid-template-areas: 'activation cycle' 'earnings earnings';
+  gap: 9px;
+}
+
+.gv3-panel-refresh .gdp-next-cycle {
+  grid-area: cycle;
+  background: var(--panel-surface-inset);
+}
+
+.gv3-panel-refresh .gdp-activity-clock {
+  grid-area: activation;
+  border-color: color-mix(in srgb, var(--panel-accent) 35%, var(--panel-line));
+}
+
+.gv3-panel-refresh .gdp-panel-earnings {
+  grid-area: earnings;
+  background: var(--panel-surface-inset);
+}
+
+.gv3-panel-refresh .gdp-clock {
+  padding: clamp(12px, 1.75vw, 19px);
+  border-radius: 12px;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gdp-clock .gv3-digital {
+  --digit-height: clamp(24px, 3.5vw, 38px);
+  margin-block: 9px;
+}
+
+.gv3-panel-refresh .gdp-clock h3 {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.gv3-panel-refresh .gdp-clock h3 svg {
+  flex: none;
+  color: var(--panel-accent);
+}
+
+:root .gv3-panel-refresh.gv2-classic .gdp-timing .gdp-free-check {
+  background: var(--panel-surface-inset);
+  color: var(--panel-accent);
+  border-color: var(--panel-line);
+  font-size: 12px;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gdp-clock .gdp-sign-activity {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  margin-block: 8px 5px;
+}
+
+.gv3-panel-refresh .gdp-timing summary {
+  min-height: 44px;
+}
+
+.gv3-panel-refresh .gv3-claims-readout {
+  padding: clamp(14px, 2vw, 24px);
+  margin: var(--panel-gap) 0;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv3-claims-heading h2 {
+  color: var(--panel-text);
+  font-size: clamp(16px, 2vw, 21px);
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv3-claims-readout .gv3-current-total {
+  background: var(--panel-accent-wash);
+  border-color: color-mix(in srgb, var(--panel-accent) 30%, var(--panel-line));
+  --gv3-claim-ink: var(--panel-accent);
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv3-claims-readout :is(.gv3-current-total > small, .gv3-claim-grid small) {
+  color: var(--panel-text);
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv3-claims-readout :is(.gv3-current-total > span, .gv3-digital-unit, .gv3-claims-heading small) {
+  color: var(--panel-muted);
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv3-claims-readout .gv3-claim-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv3-claims-readout .gv3-claim-grid > div {
+  padding: clamp(9px, 1.1vw, 15px);
+  gap: 7px;
+  border-color: var(--panel-line);
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv3-claims-readout .gv3-claim-grid .gv3-digital {
+  --digit-height: clamp(18px, 4.65vw, 26px);
+}
+
+:root .gv3-panel-refresh.gv2-classic .gv3-claims-readout .gv3-claims-warning {
+  color: var(--panel-warm) !important;
+}
+
+.gv3-panel-refresh .gv2-summary {
+  gap: 8px;
+  margin: var(--panel-gap) 0;
+}
+
+.gv3-panel-refresh .gv2-metric {
+  padding: clamp(10px, 1.5vw, 17px);
+  min-height: 0;
+}
+
+.gv3-panel-refresh .gv2-metric .gv3-digital {
+  --digit-height: clamp(17px, 4.3vw, 25px);
+  min-width: 0;
+}
+
+.gv3-panel-refresh .gv3-community-links {
+  margin: var(--panel-gap) 0 0;
+}
+
+.gv3-panel-refresh .gv3-community-links button {
+  min-height: 44px;
+}
+
+@media (max-width: 960px) {
+  :root .gv3-panel-refresh.gv2-classic .gv2-workspace {
+    padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+  }
+
+  :root .gv3-panel-refresh.gv2-classic .gv2-mobile-bottom {
+    gap: 4px;
+    padding: 5px max(5px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left));
+  }
+
+  :root .gv3-panel-refresh.gv2-classic .gv2-mobile-bottom button {
+    min-height: 49px;
+    padding: 4px 1px;
+    gap: 3px;
+    border-radius: 10px;
+    font-size: 10px;
+  }
+
+  .gv3-panel-refresh .gv2-mobile-bottom button svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+@media (max-width: 640px) {
+  :root .gv3-panel-refresh.gv2-classic .gv2-wrap {
+    padding: 12px;
+  }
+
+  :root .gv3-panel-refresh.gv2-classic .gv2-classic-topbar {
+    min-height: 56px;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  :root .gv3-panel-refresh.gv2-classic .top-actions {
+    gap: 4px;
+  }
+
+  :root .gv3-panel-refresh.gv2-classic .top-actions .gv3-wallet-disconnect {
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .gv3-panel-refresh .gv3-wallet-disconnect > span {
+    display: none;
+  }
+
+  :root .gv3-panel-refresh.gv2-classic[data-panel-tab='overview'] .gv2-heading {
+    min-height: 0;
+    padding: 13px 15px;
+  }
+
+  :root .gv3-panel-refresh.gv2-classic .gv2-heading > div {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  :root .gv3-panel-refresh.gv2-classic .gv2-heading > button {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .gv3-panel-refresh .gv2-heading > button > span {
+    display: none;
+  }
+
+  .gv3-panel-refresh .gv1-asset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .gv3-panel-refresh .gv1-asset-card[data-asset='credit'] {
+    grid-column: 1 / -1;
+  }
+
+  :root .gv3-panel-refresh.gv2-classic .gv1-asset-card {
+    gap: 5px;
+  }
+
+  .gv3-panel-refresh .gv1-asset-card small {
+    font-size: 10px;
+  }
+
+  .gv3-panel-refresh .gdp-clocks {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'activation' 'cycle' 'earnings';
+  }
+
+  .gv3-panel-refresh .gdp-panel-earnings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .gv3-panel-refresh .gdp-panel-earnings > div + div {
+    border-top: 0;
+    border-inline-start: 1px solid var(--panel-line);
+    padding: 0 0 0 8px;
+  }
+
+  :root .gv3-panel-refresh.gv2-classic .gv3-claims-readout .gv3-claim-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 370px) {
+  :root .gv3-panel-refresh.gv2-classic .gv2-classic-topbar .top-actions .gv3-wallet-address {
+    padding-inline: 5px;
+  }
+
+  .gv3-panel-refresh .gv3-wallet-session {
+    gap: 4px;
+  }
+
+  .gv3-panel-refresh .gv3-wallet-address {
+    font-size: 10px;
+  }
+}

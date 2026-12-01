@@ -1,0 +1,425 @@
+/* Team, History and Profile share the dashboard's surface and type colors. */
+.gv3-panel-refresh :is(.gv3-history, .gv3-withdrawal-history, .gv3-team-directory, .gdp-profile) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gv3-panel-refresh.gv3-workspace .gv2-wrap :is(.gv3-history, .gv3-withdrawal-history, .gv3-team-directory) .gv2-panel-head {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+
+.gv3-panel-refresh :is(.gv3-history, .gv3-withdrawal-history, .gv3-team-directory) .gv2-panel-head > div {
+  min-width: 0;
+}
+
+.gv3-panel-refresh.gv3-workspace.gv2-classic :is(.gv3-history, .gv3-withdrawal-history, .gv3-team-directory) .gv2-panel-head button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  white-space: normal;
+}
+
+.gv3-panel-refresh .gv3-history form {
+  display: grid;
+  gap: 12px;
+  padding: clamp(12px, 2.2vw, 18px);
+  background: var(--panel-surface-inset);
+  border: 1px solid var(--panel-line);
+  border-radius: 14px;
+}
+
+.gv3-panel-refresh .gv3-history :is(.gv3-history-filters, .gdp-filters, .gv3-history-search-actions) {
+  margin: 0;
+}
+
+.gv3-panel-refresh.gv3-workspace.gv2-classic .gv3-history-filters {
+  gap: 6px;
+}
+
+.gv3-panel-refresh.gv3-workspace.gv2-classic .gv3-history-filters button {
+  min-height: 44px;
+  border-color: var(--panel-line);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--panel-muted);
+}
+
+.gv3-panel-refresh.gv3-workspace.gv2-classic .gv3-history-filters button[aria-pressed="true"],
+.gv3-panel-refresh.gv3-workspace.gv2-classic .gv3-history-search-actions button[type="submit"] {
+  border-color: color-mix(in srgb, var(--panel-accent) 46%, var(--panel-line));
+  background: color-mix(in srgb, var(--panel-accent) 14%, var(--panel-surface));
+  color: var(--panel-accent);
+}
+
+.gv3-panel-refresh.gv3-workspace :is(.gv3-history, .gv3-withdrawal-history, .gv3-team-directory) .gdp-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+}
+
+.gv3-panel-refresh.gv3-workspace .gv3-history .gdp-filters {
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+}
+
+.gv3-panel-refresh.gv3-workspace .gv3-withdrawal-history .gdp-filters {
+  max-width: 300px;
+}
+
+.gv3-panel-refresh.gv3-workspace :is(.gdp-filters, .gdp-nickname) :is(input, select) {
+  min-height: 44px;
+  border-color: var(--panel-line);
+  background: var(--panel-surface);
+  color: var(--panel-text);
+}
+
+.gv3-panel-refresh.gv3-workspace .gdp-ledger {
+  display: grid;
+  gap: 6px;
+  border-top: 0;
+}
+
+.gv3-panel-refresh.gv3-workspace .gdp-ledger-entry {
+  min-width: 0;
+  border: 1px solid var(--panel-line);
+  border-radius: 12px;
+  background: var(--panel-surface-inset);
+}
+
+.gv3-panel-refresh.gv3-workspace .gdp-ledger-entry summary {
+  grid-template-columns: 32px minmax(0, 1fr) minmax(0, 32%) 10px;
+  gap: 8px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: 11px;
+}
+
+.gv3-panel-refresh.gv3-workspace .gdp-ledger-entry summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid var(--panel-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.gv3-panel-refresh.gv3-workspace .gdp-ledger-entry[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.gv3-panel-refresh.gv3-workspace .gdp-ledger-entry summary > i {
+  background: color-mix(in srgb, var(--panel-accent) 14%, var(--panel-surface-inset));
+  color: var(--panel-accent);
+}
+
+.gv3-panel-refresh.gv3-workspace .gdp-ledger-entry :is(.gv3-history-event, .gv3-history-amount) {
+  font-variant-numeric: tabular-nums;
+}
+
+.gv3-panel-refresh.gv3-workspace .gdp-ledger-entry summary b {
+  color: var(--panel-accent);
+}
+
+.gv3-panel-refresh .gv3-history-amount b {
+  font-size: .9em;
+}
+
+.gv3-panel-refresh.gv3-workspace .gdp-ledger-detail {
+  margin: 0 10px 10px;
+  border: 1px solid var(--panel-line);
+  background: var(--panel-surface);
+}
+
+.gv3-panel-refresh.gv3-workspace :is(.gdp-ledger-detail, .gv3-history-links) a {
+  min-height: 44px;
+}
+
+.gv3-panel-refresh.gv3-workspace.gv2-classic :is(.gdp-ledger-detail, .gdp-identity, .gdp-nickname) button {
+  min-height: 44px;
+  border-color: var(--panel-line);
+  background: var(--panel-surface);
+  color: var(--panel-text);
+}
+
+.gv3-panel-refresh .gv3-withdrawal-history .gv3-withdrawal-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.1fr);
+  gap: 12px;
+  margin-block: 8px;
+  padding: 12px;
+  border: 1px solid var(--panel-line);
+  border-radius: 12px;
+  background: var(--panel-surface-inset);
+}
+
+.gv3-panel-refresh .gv3-withdrawal-history .gv3-withdrawal-row > div:last-child {
+  grid-column: auto;
+  justify-items: start;
+}
+
+.gv3-panel-refresh .gv3-withdrawal-history .gv3-request-status {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.gv3-panel-refresh .gv3-network {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.gv3-panel-refresh.gv3-workspace.gv2-classic .gv3-network-hero {
+  margin: 0;
+  padding: clamp(14px, 2.5vw, 24px);
+  border-color: var(--panel-line);
+  border-radius: 16px;
+  background: var(--panel-surface);
+}
+
+.gv3-panel-refresh .gv3-network-hero > div:first-child {
+  padding-inline-end: 30px;
+}
+
+.gv3-panel-refresh.gv3-workspace .gv3-network-hero > svg {
+  top: clamp(14px, 2.5vw, 24px);
+  right: clamp(14px, 2.5vw, 24px);
+  width: 23px;
+  color: var(--panel-accent);
+}
+
+.gv3-panel-refresh .gv3-network-hero h2 {
+  margin-top: 5px;
+  font-size: clamp(20px, 2.4vw, 27px);
+  color: var(--panel-text);
+}
+
+.gv3-panel-refresh.gv3-workspace.gv2-classic .gv3-network-hero p {
+  margin-block: 4px 0;
+  color: var(--panel-muted);
+}
+
+.gv3-panel-refresh .gv3-network-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.gv3-panel-refresh.gv3-workspace.gv2-classic .gv3-network-stats > div,
+.gv3-panel-refresh.gv3-workspace.gv2-classic .gv2-wrap :is(.gv3-team-totals > div, .gv3-team-directory li, .gv3-branch-list > :is(label, div), .gv3-stage-progress) {
+  min-width: 0;
+  border-color: var(--panel-line);
+  border-radius: 12px;
+  background: var(--panel-surface-inset);
+}
+
+.gv3-panel-refresh .gv3-network-stats > div {
+  padding: 12px;
+}
+
+.gv3-panel-refresh.gv3-workspace.gv2-classic .gv3-network-stats :is(small, div > span, em) {
+  color: var(--panel-muted);
+}
+
+.gv3-panel-refresh.gv3-workspace .gv3-network-stats :is(.gv3-digital, .gv3-digital-run, .gv3-digital-mark, strong),
+.gv3-panel-refresh.gv3-workspace .gv3-team-totals dd {
+  color: var(--panel-accent);
+}
+
+.gv3-panel-refresh.gv3-workspace .gv3-network-stats .gv3-digital {
+  --digit-height: 20px;
+}
+
+.gv3-panel-refresh .gv3-network .gv2-detail {
+  gap: 5px 12px;
+  border-color: var(--panel-line);
+}
+
+.gv3-panel-refresh .gv3-network .gv2-detail b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gv3-panel-refresh .gv3-network details > summary {
+  align-content: center;
+  min-height: 44px;
+  color: var(--panel-accent);
+}
+
+.gv3-panel-refresh .gv3-branch-list b {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.gv3-panel-refresh .gv3-branch-list .gv3-branch-status,
+.gv3-panel-refresh .gv3-team-directory .gv3-team-active {
+  color: var(--panel-accent);
+}
+
+.gv3-panel-refresh .gv3-branch-list .gv3-branch-assigned .gv3-branch-status {
+  color: var(--panel-warm);
+}
+
+.gv3-panel-refresh .gv3-referral-schedule :is(th, td) {
+  padding-inline: clamp(3px, 1vw, 10px);
+  border-color: var(--panel-line);
+}
+
+.gv3-panel-refresh .gv3-team-totals {
+  gap: 7px;
+}
+
+.gv3-panel-refresh .gv3-team-totals > div {
+  padding: 11px 9px;
+}
+
+.gv3-panel-refresh .gv3-team-directory li {
+  padding: 12px;
+}
+
+.gv3-panel-refresh .gv3-team-directory li > a {
+  justify-self: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gv3-panel-refresh :is(.gv3-team-directory, .gv3-withdrawal-history) .gdp-member-more summary {
+  display: list-item;
+  align-content: center;
+  min-height: 44px;
+  padding-block: 8px;
+}
+
+.gv3-panel-refresh.gv3-workspace .gdp-team-metrics > div {
+  padding: 11px;
+  border: 1px solid var(--panel-line);
+  background: var(--panel-surface-inset);
+}
+
+.gv3-panel-refresh .gdp-team-metrics > small {
+  grid-column: 1 / -1;
+}
+
+.gv3-panel-refresh .gdp-profile .gdp-title > div {
+  min-width: 0;
+}
+
+.gv3-panel-refresh .gdp-profile .gdp-avatar {
+  flex: 0 0 44px;
+}
+
+.gv3-panel-refresh.gv3-workspace .gdp-profile .gdp-identity {
+  gap: 7px;
+  padding: clamp(12px, 2vw, 18px);
+  border-color: var(--panel-line);
+  border-radius: 14px;
+  background: var(--panel-surface-inset);
+}
+
+.gv3-panel-refresh .gdp-identity code {
+  font-variant-numeric: tabular-nums;
+  color: var(--panel-text);
+}
+
+.gv3-panel-refresh .gdp-identity :is(button, a) {
+  min-height: 44px;
+}
+
+.gv3-panel-refresh.gv3-workspace .gdp-profile-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.gv3-panel-refresh .gdp-profile-grid > div {
+  min-width: 0;
+  padding: clamp(12px, 2vw, 18px);
+  border: 1px solid var(--panel-line);
+  border-radius: 14px;
+  background: var(--panel-surface-inset);
+}
+
+.gv3-panel-refresh.gv3-workspace .gdp-profile-grid h3 {
+  margin: 0 0 6px;
+}
+
+.gv3-panel-refresh.gv3-workspace .gdp-profile-grid dl > div {
+  border-color: var(--panel-line);
+}
+
+.gv3-panel-refresh .gdp-profile-grid dl > div:last-child {
+  padding-bottom: 0;
+  border-bottom-width: 0;
+}
+
+.gv3-panel-refresh .gdp-profile .gdp-caption a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gv3-panel-refresh .gv3-wallet-diagnostic > div[role="status"] {
+  padding: 12px;
+  margin-top: 12px;
+  border: 1px solid var(--panel-line);
+  border-radius: 12px;
+  background: var(--panel-surface-inset);
+  overflow-wrap: anywhere;
+}
+
+.gv3-panel-refresh .gv3-wallet-diagnostic > div[role="status"] p:first-child {
+  margin-top: 0;
+}
+
+.gv3-panel-refresh .gv3-wallet-diagnostic > div[role="status"] p:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 600px) {
+  .gv3-panel-refresh.gv3-workspace .gv3-history .gdp-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gv3-panel-refresh .gv3-withdrawal-history .gv3-withdrawal-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .gv3-panel-refresh .gv3-network-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gv3-panel-refresh .gv3-network-stats > div {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: center;
+  }
+
+  .gv3-panel-refresh .gv3-network-stats strong {
+    justify-content: flex-end;
+  }
+
+  .gv3-panel-refresh .gv3-network-stats > div > span {
+    grid-column: 1 / -1;
+  }
+
+  .gv3-panel-refresh .gv3-network-volume > :is(small, strong) {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 400px) {
+  .gv3-panel-refresh.gv3-workspace .gdp-ledger-entry summary {
+    grid-template-columns: 25px minmax(0, 1fr) minmax(106px, 38%) 8px;
+    gap: 6px;
+    padding-inline: 8px;
+  }
+
+  .gv3-panel-refresh.gv3-workspace .gdp-ledger-entry summary > i {
+    width: 25px;
+  }
+
+  .gv3-panel-refresh .gv3-referral-schedule :is(th, td) {
+    font-size: .73rem;
+  }
+}

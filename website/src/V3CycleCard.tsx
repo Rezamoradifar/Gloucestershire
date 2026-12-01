@@ -112,7 +112,7 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
     <button type="button" className="gdp-free-check" aria-busy={checking} disabled={checking} onClick={checkStatus}>
      <RefreshCw size={16} aria-hidden="true"/>{checking?'Checking status…':'Check status · Free'}</button></header>
    <div className="gdp-clocks">
-    <div className="gdp-clock"><h3><Clock3 size={17} aria-hidden="true"/>Next earnings cycle</h3>
+    <div className="gdp-clock gdp-next-cycle"><h3><Clock3 size={17} aria-hidden="true"/>Next earnings cycle</h3>
      <div role="timer" aria-live="off" aria-label="Earnings countdown">
       <DigitalValue size="clock" value={remaining===null?'--:--:--':v3Countdown(remaining)}/></div>
      <p>{remaining===null?'Starts with an active deposit':due?dueStatus:formatUtcTime(cycle.nextAt!)}</p>

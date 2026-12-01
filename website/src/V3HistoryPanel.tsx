@@ -84,7 +84,7 @@ export default function V3HistoryPanel({wallet,config}:{wallet:string;config:V3S
    <p>{server?'Confirmed wallet activity from the Global history server.':'Confirmed activity for your connected wallet on this test contract.'}</p></div>
    <button type="button" disabled={loading} onClick={refresh}><RefreshCw size={15}/> Refresh</button></div>
   <form onSubmit={e=>{e.preventDefault();submit();}} aria-label="Search full transaction history">
-   <div className="gv3-history-filters" aria-label="Activity type">{filters.map(([id,label])=><button type="button" key={id}
+   <div className="gv3-history-filters" role="group" aria-label="Activity type">{filters.map(([id,label])=><button type="button" key={id}
     aria-pressed={category===id} onClick={()=>submit(id)}>{label}</button>)}</div>
    <div className="gdp-filters"><label>Search full history<input type="search" value={search} placeholder="Transaction ID or activity" onChange={e=>setSearch(e.target.value)}/></label>
     <label>Period<select aria-label="Period" value={period} onChange={e=>setPeriod(e.target.value)}><option value="all">All dates</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="custom">Custom UTC dates</option></select></label>
@@ -92,7 +92,7 @@ export default function V3HistoryPanel({wallet,config}:{wallet:string;config:V3S
      <label>Through (UTC)<input type="date" value={endDay} onChange={e=>setEndDay(e.target.value)}/></label></>}
    </div>
    {formError&&<p role="alert">{formError}</p>}
-   <div className="gv2-buttons"><button type="submit">Search full history</button>
+   <div className="gv2-buttons gv3-history-search-actions"><button type="submit">Search full history</button>
     {query&&loading&&<button type="button" onClick={cancel}>Stop search</button>}
     {query&&<button type="button" onClick={browse}>Browse latest blocks</button>}</div>
   </form>
@@ -106,8 +106,8 @@ export default function V3HistoryPanel({wallet,config}:{wallet:string;config:V3S
   {(query||data)&&<>
    {visible.length?<div className="gdp-ledger">{visible.map(item=><details className="gdp-ledger-entry" key={item.key}>
     <summary><i aria-hidden="true">{item.category==='withdrawals'?<ArrowUpRight size={17}/>:item.category==='account'?<CheckCircle2 size={16}/>:<ArrowDownLeft size={17}/>}</i>
-     <span><strong>{item.title}</strong><small>{item.timestamp?formatUtcTime(item.timestamp):'Block '+item.block.toLocaleString('en-US')}</small></span>
-     <span><b>{item.value??'—'}</b><small>{item.title==='Withdrawal paid'?'Paid':item.title.includes('withdrawal requested')||item.title==='Withdrawal requested'?'Requested':'Confirmed'}</small></span></summary>
+     <span className="gv3-history-event"><strong>{item.title}</strong><small>{item.timestamp?formatUtcTime(item.timestamp):'Block '+item.block.toLocaleString('en-US')}</small></span>
+     <span className="gv3-history-amount"><b>{item.value??'—'}</b><small>{item.title==='Withdrawal paid'?'Paid':item.title.includes('withdrawal requested')||item.title==='Withdrawal requested'?'Requested':'Confirmed'}</small></span></summary>
     <div className="gdp-ledger-detail"><p>{item.detail}</p><small>Block {item.block.toLocaleString('en-US')} · Log {item.index}</small><code>{item.transaction}</code>
      <div><a href={V3_EXPLORER+'/tx/'+item.transaction} target="_blank" rel="noreferrer">View transaction <ExternalLink size={13}/></a>
       <button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(item.transaction);setCopied(item.key);}catch{setCopied(item.key+'-manual');}}}>

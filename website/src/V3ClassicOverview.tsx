@@ -9,7 +9,7 @@ import type {V3Snapshot} from './v3-chain';
 
 type Mode='deposit'|'withdraw'|'reinvest';
 type Props={
- children?:ReactNode;
+ children?:ReactNode;timing?:ReactNode;claimsAndMetrics?:ReactNode;panelLayout?:boolean;
  view:V3Snapshot|null;connected:boolean;busy:boolean;loading:boolean;connecting:boolean;readOnly?:boolean;unifiedRelease?:boolean;
  value:string;onValue:(value:string)=>void;
  referrer:string;onReferrer:(value:string)=>void;invalidInvite:boolean;
@@ -19,7 +19,7 @@ type Props={
 };
 
 export default function V3ClassicOverview(props:Props){
- const {view,connected,busy,loading,connecting,readOnly=false,unifiedRelease,value,onValue,referrer,onReferrer,invalidInvite,
+ const {view,connected,busy,loading,connecting,readOnly=false,unifiedRelease,panelLayout,value,onValue,referrer,onReferrer,invalidInvite,
   selectedPosition,onPosition,onDeposit,onWithdraw,onReinvest,onAccountReinvest,onAccountWithdraw,onNetwork,onConnect,onWalletConnect}=props;
  const [mode,setMode]=useState<Mode>('deposit');
  const claims=view?v3PrepareUserClaims(view.ledger):null;
@@ -39,19 +39,24 @@ export default function V3ClassicOverview(props:Props){
   if(mode==='deposit')onDeposit();else if(mode==='withdraw')onWithdraw();else onReinvest();
  }
  const accountReadStatus=loading?'Checking account…':'Account data unavailable';
- const cards=[
-  {label:'Active principal',value:view?money(view.capital):'—',Icon:Layers,foot:view?'Combined verified account principal':connected?accountReadStatus:'Available after connection'},
-  {label:'Recorded profit & rewards',value:claims?money(claims.internalCurrent):'—',Icon:Coins,foot:'Internal account credit; not wallet cash'},
-  {label:'Per-request reward cap',value:view?money(view.ledger.requestCap):'—',Icon:ArrowUpRight,foot:'Available request amount is verified in the withdrawal form'}
- ];
+ const principal={id:'principal',label:'Active principal',value:view?money(view.capital):'—',Icon:Layers,
+  foot:view?'Combined verified account principal':connected?accountReadStatus:'Available after connection'};
+ const credit={id:'credit',label:'Recorded profit & rewards',value:claims?money(claims.internalCurrent):'—',Icon:Coins,
+  foot:'Internal account credit; not wallet cash'};
+ const cap={id:'cap',label:'Per-request reward cap',value:view?money(view.ledger.requestCap):'—',Icon:ArrowUpRight,
+  foot:'Available request amount is verified in the withdrawal form'};
+ const cards=panelLayout?[credit,principal,cap]:[principal,credit,cap];
  return <section className="gv1-overview" aria-label="Account overview">
   <div className="gv1-section-head"><div><h2>Your assets</h2><p>Balances from your connected testnet account</p></div>
    <span className="gv1-asset-pill"><span>₮</span> USDT</span></div>
-  <div className="gv1-asset-grid">{cards.map(({label,value:cardValue,Icon,foot})=><article className="gv1-asset-card" key={label}>
-   <div className="gv1-card-top"><span>{label}</span><Icon size={19}/></div>
-   <strong><DigitalValue value={cardValue} unit="USDT"/></strong><small>{foot}</small>
+  <div className="gv1-asset-grid">{cards.map(({id,label,value:cardValue,Icon,foot})=><article className="gv1-asset-card" key={id} data-asset={id}>
+   <div className="gv1-card-top"><span>{label}</span><Icon size={19} aria-hidden="true"/></div>
+   <strong>{panelLayout?<span className="gv3-asset-amount">{cardValue} <span>USDT</span></span>:<DigitalValue value={cardValue} unit="USDT"/>}</strong>
+   <small>{foot}</small>
   </article>)}</div>
-  {props.children}
+  {props.timing}
+  {props.claimsAndMetrics}
+  {!panelLayout&&props.children}
   <div className="gv1-home-grid">
    <section className="gv1-panel gv1-operation" aria-labelledby="gv1-manage-title">
     <div className="gv1-panel-title"><div><h2 id="gv1-manage-title">Manage capital</h2><p>Selected asset: USDT</p></div><span className="gv1-round-icon"><ArrowDownLeft size={20}/></span></div>
@@ -108,6 +113,7 @@ export default function V3ClassicOverview(props:Props){
      <p>{view?'The live timer and separate profit details are shown below.':connected?'Cycle details appear after the account is verified.':'Connect your wallet to load the live cycle.'}</p></div></section>}
    </aside>
   </div>
+  {panelLayout&&props.children}
  </section>;
 }
 

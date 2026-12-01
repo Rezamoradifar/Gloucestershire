@@ -76,6 +76,8 @@ import './v1-v3-dashboard.css';
 import './v3-account-and-team.css';
 import './v3-glass.css';
 import './v3-support.css';
+import './v3-panel-layout.css';
+import './v3-panel-secondary.css';
 
 type Tab='overview'|'positions'|'team'|'history'|'profile'|'withdrawals'|'tickets'|'announcements'|'notifications'|'admin-notifications'|'admin-tickets'|'admin-announcements'|'admin';
 type AdminSection='settlements'|'members'|'tickets'|'announcements';
@@ -137,6 +139,7 @@ export default function V3Dashboard(){
  const menuTrigger=useRef<HTMLButtonElement>(null);
  const [smallScreen,setSmallScreen]=useState(()=>typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(max-width: 960px)').matches);
  const config=v3ReleaseConfig;
+ const panelLayout=config?.unified?.serverPolicy===true;
  const [adminSection,setAdminSection]=useState<AdminSection>('settlements');
  const support=useMemo(()=>config?.unified?.portfolio?portfolioSupport(config.address,wallet,{token:''}):null,
   [config,wallet,walletSession.version]);
@@ -156,7 +159,8 @@ export default function V3Dashboard(){
  const reviewKey=reviewScope?v3ReviewKey(reviewScope):null;
  const currentReviewKey=useRef<string|null>(null);currentReviewKey.current=reviewKey;
  const singleCapital=config?.unified?.singleCapital===true;
- const tabLabel=(id:Tab,label:string)=>singleCapital&&id==='positions'?'Investment account':label;
+ const tabLabel=(id:Tab,label:string)=>singleCapital&&id==='positions'?(panelLayout?'Account':'Investment account'):
+  panelLayout&&id==='overview'?'Home':panelLayout&&id==='team'?'Team':label;
  const activeTabLabel=tab==='admin-notifications'?'Admin notifications':tab==='admin-tickets'?'Support inbox':tab==='admin-announcements'?'Manage announcements':tabLabel(tab,menus.find(item=>item.id===tab)?.label??'');
  const unifiedEnabled=unifiedWalletEnabled(config,typeof window==='undefined'?'':window.location.pathname);
  const unifiedReadOnly=Boolean(config?.unified)&&!unifiedEnabled;
@@ -681,6 +685,7 @@ export default function V3Dashboard(){
   setAccountTarget(accountWithdrawal?'withdraw':target);
   setMenuOpen(false);setError('');setValue(accountWithdrawal?'':nextValue);
   if(accountWithdrawal)setWithdrawalAmount(nextValue);
+  if(panelLayout&&!accountWithdrawal&&!target&&to!==tab)window.scrollTo({top:0,behavior:'instant'});
  };
  const registrationForm=view&&!view.registered?<div className="gv3-input-row">
   <label htmlFor="v3-profile-referrer">Referrer wallet or invitation link (optional)</label>
@@ -713,13 +718,26 @@ export default function V3Dashboard(){
   sponsorIssue={renewalIssue}
   transactionMessages={showProgressInTiming?transactionMessages:null}
   unifiedEnabled={unifiedEnabled}/>:null;
- return <div className="gv2 shell gv2-classic gv3-workspace" dir="ltr">
+ const memberServices=support&&<nav className="gv3-community-links" aria-label="Member services">
+  <button onClick={()=>navigate('tickets')}><LifeBuoy size={19}/> Support tickets <ChevronRight size={16}/></button>
+  <button onClick={()=>navigate('notifications')}><Inbox size={19}/> Notifications <ChevronRight size={16}/></button>
+  <button onClick={()=>navigate('announcements')}><Bell size={19}/> Announcements <ChevronRight size={16}/></button>
+ </nav>;
+ const walletCheck=wallet&&<section className="gv2-panel gv3-wallet-diagnostic"><h3>Wallet connection check</h3>
+  <p>Compare the selected wallet and its BNB Testnet balance with an independent network read. No transaction or signature is requested.</p>
+  <button type="button" disabled={diagnosing||busy} onClick={()=>void checkWallet()}>{diagnosing?'Checking wallet…':'Check wallet connection'}</button>
+  {walletDiagnostic&&<div role="status"><p>Wallet: {walletDiagnostic.wallet.status} · Network: {walletDiagnostic.wallet.chainId??'unavailable'} · Selected account: {walletDiagnostic.wallet.accountMatches===null?'unavailable':walletDiagnostic.wallet.accountMatches?'matches':'does not match'}</p>
+   <p>Wallet RPC balance: {walletDiagnostic.wallet.testBNB===null?'unavailable':walletDiagnostic.wallet.testBNB+' tBNB'}</p>
+   <p>Independent RPC: {walletDiagnostic.independent.status} · Block: {walletDiagnostic.independent.block??'unavailable'} · Balance: {walletDiagnostic.independent.testBNB===null?'unavailable':walletDiagnostic.independent.testBNB+' tBNB'}</p>
+   <p>Balances can differ across blocks or RPCs; this check does not prove a wallet transaction will succeed.</p></div>}
+ </section>;
+ return <div className={'gv2 shell gv2-classic gv3-workspace'+(panelLayout?' gv3-panel-refresh':'')} data-panel-tab={tab} dir="ltr">
   <aside id="v3-dashboard-menu" className={'sidebar gv2-sidebar '+(menuOpen?'open':'')} aria-label="Global V3 testnet navigation" inert={smallScreen&&!menuOpen}>
    <button className="gv2-sidebar-close" onClick={()=>{setMenuOpen(false);menuTrigger.current?.focus();}} aria-label="Close navigation"><X size={18}/></button>
    <a className="brand" href="#" onClick={()=>setMenuOpen(false)}><span className="brand-icon" aria-hidden="true"><Globe2 size={25}/></span>
     <div><strong>GLOBAL</strong><small>ARBITRAGE &amp; DROPSHIPPING</small></div></a>
    <div className="sidebar-caption">YOUR WORKSPACE</div>
-   <nav>{menus.filter(x=>(x.id!=='admin'||operatorAccess)&&(!['tickets','announcements','notifications'].includes(x.id)||support)).map(({id,label,Icon})=>
+   <nav aria-label="Dashboard sections">{menus.filter(x=>(x.id!=='admin'||operatorAccess)&&(!['tickets','announcements','notifications'].includes(x.id)||support)).map(({id,label,Icon})=>
     <button key={id} onClick={()=>navigate(id)} className={tab===id?'active':''} aria-current={tab===id?'page':undefined}><Icon size={19}/><span>{tabLabel(id,label)}</span>{tab===id&&<ChevronRight size={15}/>}</button>)}
     <button type="button" onClick={()=>{window.location.hash='#marketplace';}}><Coins size={19}/><span>Products &amp; sales</span></button></nav>
    <div className="gv2-sidebar-bottom"><div className="gv1-sidebar-network"><span>◆</span><div><strong>BNB Testnet</strong><small>Test environment</small></div></div>
@@ -737,11 +755,14 @@ export default function V3Dashboard(){
      <V3WalletControl address={wallet} busy={connecting||busy} onConnect={openWalletPicker} onDisconnect={()=>void disconnect()}/></div>
    </header>
    <main className="gv2-wrap">
-    <div className="gv2-heading"><div><span className="gv2-page-label">{V3_HOURLY_TEST?'ONE-HOUR BNB TESTNET CONTRACT':'BNB TESTNET'}</span>
+    <div className="gv2-heading"><div><span className="gv2-page-label">{V3_HOURLY_TEST&&!panelLayout?'ONE-HOUR BNB TESTNET CONTRACT':'BNB TESTNET'}</span>
      <h1>{tab==='overview'?'Account overview':activeTabLabel}</h1>
      <p>Test tokens only. No monetary value.</p>
      {unifiedReadOnly&&<p role="status"><strong>Read-only preview.</strong> Wallet transactions are disabled.</p>}
-    </div>{wallet&&config&&!communityTab&&<button onClick={()=>void refresh()} disabled={loading||busy}><RefreshCw size={17}/> Refresh</button>}</div>
+    </div>{wallet&&config&&!communityTab&&(!panelLayout||tab!=='history')&&
+     <button type="button" aria-label="Refresh account" onClick={()=>void refresh()} disabled={loading||busy}>
+      <RefreshCw size={17} aria-hidden="true"/> <span>Refresh</span>
+     </button>}</div>
     {!config&&<section className="gv2-panel gv3-not-ready" role="status"><ShieldAlert size={26}/>
      <h2>V3 integration is prepared, but activation is locked</h2>
      <p>The testnet contract must be deployed and independently verified before this dashboard can show account data.</p>
@@ -769,27 +790,17 @@ export default function V3Dashboard(){
     {wallet&&chain===97&&loading&&!view&&!independentTab&&<section className="gv2-panel">Verifying pinned V3 runtime and account balances…</section>}
     {wallet&&chain===97&&!loading&&!view&&!independentTab&&<section className="gv2-panel"><h3>Verified V3 account unavailable</h3>
      <button onClick={()=>void refresh()}>Retry blockchain verification</button></section>}
-    {tab==='profile'&&wallet&&<section className="gv2-panel"><h3>Wallet connection check</h3>
-     <p>Compare the selected wallet and its BNB Testnet balance with an independent network read. No transaction or signature is requested.</p>
-     <button type="button" disabled={diagnosing||busy} onClick={()=>void checkWallet()}>{diagnosing?'Checking wallet…':'Check wallet connection'}</button>
-     {walletDiagnostic&&<div role="status"><p>Wallet: {walletDiagnostic.wallet.status} · Network: {walletDiagnostic.wallet.chainId??'unavailable'} · Selected account: {walletDiagnostic.wallet.accountMatches===null?'unavailable':walletDiagnostic.wallet.accountMatches?'matches':'does not match'}</p>
-      <p>Wallet RPC balance: {walletDiagnostic.wallet.testBNB===null?'unavailable':walletDiagnostic.wallet.testBNB+' tBNB'}</p>
-      <p>Independent RPC: {walletDiagnostic.independent.status} · Block: {walletDiagnostic.independent.block??'unavailable'} · Balance: {walletDiagnostic.independent.testBNB===null?'unavailable':walletDiagnostic.independent.testBNB+' tBNB'}</p>
-      <p>Balances can differ across blocks or RPCs; this check does not prove a wallet transaction will succeed.</p></div>}
-    </section>}
-    {tab==='overview'&&support&&<nav className="gv3-community-links" aria-label="Member services">
-     <button onClick={()=>navigate('tickets')}><LifeBuoy size={19}/> Support tickets <ChevronRight size={16}/></button>
-     <button onClick={()=>navigate('notifications')}><Inbox size={19}/> Notifications <ChevronRight size={16}/></button>
-     <button onClick={()=>navigate('announcements')}><Bell size={19}/> Announcements <ChevronRight size={16}/></button>
-    </nav>}
+    {tab==='profile'&&(!panelLayout||!view)&&walletCheck}
+    {tab==='overview'&&!panelLayout&&memberServices}
     {tab==='overview'&&view&&<div className="gv3-sync-line" aria-live="off"><span className="gv3-live-status">{loading?'CHECKING BLOCKCHAIN':'AUTO REFRESH · 20 SEC'}</span>
      <span>Verified block {view.block.toLocaleString('en-US')} · {formatUtcTime(view.asOf)}</span></div>}
     {tab==='overview'&&<V3ClassicOverview view={view} connected={Boolean(wallet)} busy={busy||reviewRequired} readOnly={unifiedReadOnly} unifiedRelease={Boolean(config.unified)} loading={loading} connecting={connecting}
      value={value} onValue={setValue} referrer={referrer} onReferrer={setReferrer} invalidInvite={invalidInvite}
      selectedPosition={selectedPosition} onPosition={setSelectedPosition}
      onDeposit={()=>void deposit()} onWithdraw={()=>{setRequestKind('profit');navigate('withdrawals',value);}} onReinvest={reinvest} onAccountWithdraw={singleCapital?()=>{setRequestKind('profit');navigate('withdrawals');}:undefined} onAccountReinvest={config?.unified?.accountReinvest?()=>navigate('positions','','reinvest'):undefined}
-     onNetwork={()=>navigate('team')} onConnect={openWalletPicker} onWalletConnect={()=>void connect('walletconnect')}>
-     {view&&view.wallet.toLowerCase()===wallet.toLowerCase()&&<>
+     onNetwork={()=>navigate('team')} onConnect={openWalletPicker} onWalletConnect={()=>void connect('walletconnect')}
+     panelLayout={panelLayout} timing={panelLayout?portfolioTiming:null}
+     claimsAndMetrics={view&&view.wallet.toLowerCase()===wallet.toLowerCase()&&<>
       <V3ClaimsReadout key={config.address.toLowerCase()+':'+view.wallet.toLowerCase()} showRequestLimit={!view.portfolio}
        verifiedLedger={view.ledger} manualReinvest={view.manualReinvest}/>
       <div className="gv2-summary">
@@ -798,12 +809,13 @@ export default function V3Dashboard(){
        <div className="gv2-metric"><small>Vault test-token cash</small><strong><DigitalValue value={show(view.ledger.cash)} unit="USDT"/></strong><span>Includes cash reserved for requests</span></div>
        <div className="gv2-metric"><small>Unfunded total obligations</small><strong><DigitalValue value={claims?show(claims.overallUnfundedLiability):'—'} unit="USDT"/></strong><span>Not guaranteed to be paid</span></div>
       </div>
-     </>}
+     </>}>
      {config.unified?.portfolio&&wallet&&chain===97&&<V3LiveDeposits key={selectionScope+':'+wallet}
       wallet={wallet} config={config} onHistory={()=>navigate('history')}/>}
-     {portfolioTiming}
+     {!panelLayout&&portfolioTiming}
      <V3TradingDesk view={view}/>
     </V3ClassicOverview>}
+    {tab==='overview'&&panelLayout&&memberServices}
     {wallet&&tab==='history'&&(config.unified?.portfolio||view)&&<div className="gv2-content">
      <V3HistoryPanel key={config.address+':'+wallet} wallet={wallet} config={config}/>
      <V3WithdrawalHistory key={'withdraw-'+config.address+':'+wallet} wallet={wallet} config={config}/>
@@ -832,6 +844,11 @@ export default function V3Dashboard(){
        {!config.unified&&` ${due.length} positions due at the last verified block.`} {view.serverActivation?'Earnings require an active window and a funded testnet keeper.':'Automatic posting needs an eligible check-in and a funded testnet keeper.'}</div>}
      </>}
      {tab==='positions'&&<>
+      {panelLayout&&view.wallet.toLowerCase()===wallet.toLowerCase()&&<nav className="gv3-account-shortcuts" aria-label="Account actions">
+       <button type="button" onClick={()=>setAccountTarget('deposit')}><Wallet size={17} aria-hidden="true"/> Deposit</button>
+       <button type="button" onClick={()=>setAccountTarget('withdraw')}><Coins size={17} aria-hidden="true"/> Withdraw</button>
+       <button type="button" onClick={()=>setAccountTarget('reinvest')}><RefreshCw size={17} aria-hidden="true"/> Reinvest</button>
+      </nav>}
       {portfolioTiming}
       {singleCapital&&view.wallet.toLowerCase()===wallet.toLowerCase()&&<>
        {view.portfolio?<V3PortfolioWithdrawal key={config.address+':'+wallet} view={view} value={withdrawalAmount}
@@ -853,7 +870,7 @@ export default function V3Dashboard(){
       {view.unifiedPage&&<V3UnifiedPositionPage page={view.unifiedPage} singleCapital={singleCapital} manualReinvest={view.manualReinvest}
        onPrevious={()=>setUnifiedPageStart(Math.max(0,view.unifiedPage!.start-view.unifiedPage!.limit))}
        onNext={()=>setUnifiedPageStart(view.unifiedPage!.start+view.unifiedPage!.limit)}/>}
-      <section className="gv2-panel"><div className="gv2-panel-head"><h3>Mock test-token deposit</h3><span>NOT real money</span></div>
+      <section className="gv2-panel gv3-account-deposit"><div className="gv2-panel-head"><h3>Mock test-token deposit</h3><span>NOT real money</span></div>
        {view.dailyPlan&&<p>Every external deposit and every new reward requires enough separate test-token reserve to cover all recorded principal and accrued claims.</p>}
        <p>100% of each test deposit is routed to designated wallets, including fee wallets. It does not remain as cash in the vault or establish product spending.</p>
        <div className="gv3-input-row"><label htmlFor="v3-deposit">Amount (USDT)</label><input id="v3-deposit" value={value} onChange={e=>setValue(e.target.value)} inputMode="decimal" placeholder="1000"/>
@@ -876,6 +893,7 @@ export default function V3Dashboard(){
      </>}
      {tab==='profile'&&<><V3ProfileSummary key={config.address+':'+wallet} view={view} contract={config.address}/>
       {registrationForm&&<div className="gv2-panel">{registrationForm}</div>}
+      {panelLayout&&walletCheck}
      </>}
      {tab==='withdrawals'&&<section className="gv2-panel"><div className="gv2-panel-head"><h3>Request a V3 testnet withdrawal</h3><Clock3 size={18}/></div>
       {view.withdrawalPage&&(requestKind==='profit'||requestKind==='principal')&&<div className="gv2-buttons">
@@ -924,7 +942,7 @@ export default function V3Dashboard(){
     <footer className="gv2-foot">GLOBAL DROP TRADE · V3 ISOLATED TESTNET · No real deposits or guaranteed yield</footer>
    </main>
   </div>
-  <nav className="gv2-mobile-bottom" aria-label="V3 five-tab mobile navigation">
+  <nav className="gv2-mobile-bottom" aria-label="V3 five-tab mobile navigation" inert={panelLayout&&menuOpen}>
    {dock.map(({id,label,Icon})=><button key={id} type="button" onClick={()=>navigate(id)}
     aria-current={tab===id?'page':undefined}><Icon size={19}/><span>{singleCapital&&id==='positions'?'Account':label}</span></button>)}
   </nav>

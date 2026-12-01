@@ -59,7 +59,7 @@ export default function V3NetworkPanel({view,busy,readOnly=false,onAction,onWith
    <h2>Network qualification</h2><p>Qualification, referral claims and milestone rewards come from the verified V3 test contract.</p></div><Network size={27}/>
    <div className="gv3-network-stats">
     <div><small>Qualified directs</small><strong><DigitalValue value={String(view.qualifiedDirects)}/><em>/ {view.requiredDirects}</em></strong><span>{formatShare(BigInt(view.qualifiedDirects),BigInt(view.requiredDirects))} of required directs</span></div>
-    <div><small>Balanced qualifying volume</small><strong><DigitalValue value={money(view.qualifiedVolume)}/><em>/ {money(view.requiredVolume)}</em></strong><span>{formatShare(view.qualifiedVolume,view.requiredVolume)} of the volume target</span></div>
+    <div className="gv3-network-volume"><small>Balanced qualifying volume</small><strong><DigitalValue value={money(view.qualifiedVolume)}/><em>/ {money(view.requiredVolume)}</em></strong><span>{formatShare(view.qualifiedVolume,view.requiredVolume)} of the volume target</span></div>
     <div><small>Current / maximum rate</small><strong><DigitalValue value={String(view.dailyRateBps/100)} unit="%"/><em>/ {view.maximumRateBps/100}%</em></strong><span>Both conditions must be met for the maximum</span></div>
    </div>
   </section>

@@ -12,7 +12,13 @@ export default function V3ProfileSummary({view,contract}:Props){
  const [name,setName]=useState(()=>{try{return window.localStorage.getItem(storageKey)?.slice(0,40)??'';}catch{return '';}});
  const [draft,setDraft]=useState(name),[editing,setEditing]=useState(false),[notice,setNotice]=useState('');
  const tier=v3TierName(view.tier);
- const status=view.suspended?'Suspended':!view.registered?'Not registered':view.eligible?'Active':'Check-in required';
+ const status=view.suspended?'Suspended':!view.registered?'Not registered':view.serverPolicy?'Registered':view.eligible?'Active':'Check-in required';
+ const registration:[string,string][]=view.serverPolicy?[]:[['Registration',view.registered?'Registered':'Not registered']];
+ const activity:[string,string][]=view.serverPolicy?
+  [['Daily activation','See Account timing on Home']]:[
+   ['Last check-in',formatUtcTime(view.lastCheckIn)],
+   ['Activity expires',view.lastCheckIn?formatUtcTime(view.lastCheckIn+86400):'Awaiting check-in']
+  ];
  const rows=(values:[string,string][])=>values.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>);
  return <section className="gv2-panel gdp-profile" aria-labelledby="gdp-profile-heading">
   <header className="gdp-title"><div><small>Account profile</small><h2 id="gdp-profile-heading">{name||'My profile'}</h2>
@@ -29,9 +35,8 @@ export default function V3ProfileSummary({view,contract}:Props){
    <label>Nickname on this device<input maxLength={40} value={draft} onChange={e=>setDraft(e.target.value)} autoComplete="off"/></label><button>Save</button></form>}
   {notice&&<p role="status">{notice}</p>}
   <div className="gdp-profile-grid"><div><h3>Membership</h3><dl>{rows([
-   ['Account status',status],['Registration',view.registered?'Registered':'Not registered'],['VIP verification',view.vipKyc?'Manager verified':'Unverified'],
-   ['Current plan rate',view.dailyRateBps/100+'% per eligible cycle'],['Last check-in',formatUtcTime(view.lastCheckIn)],
-   ['Activity expires',view.lastCheckIn?formatUtcTime(view.lastCheckIn+86400):'Awaiting check-in'],
+   ['Account status',status],...registration,['VIP verification',view.vipKyc?'Manager verified':'Unverified'],
+   ['Current plan rate',view.dailyRateBps/100+'% per eligible cycle'],...activity,
    ['Referrer',view.referrer===ZeroAddress?'No referrer':view.referrer]])}</dl></div>
    <div><h3>Capital and withdrawals</h3><dl>{rows([
     ['Capital balance',money(view.capital)+' test USDT'],['External deposits',money(view.originalDeposits)+' test USDT'],

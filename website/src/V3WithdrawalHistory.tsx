@@ -30,7 +30,7 @@ export default function V3WithdrawalHistory({wallet,config}:{wallet:string;confi
   return()=>abort.abort();
  },[wallet,config,page,version]);
  const refresh=()=>{anchor.current=null;setPage(0);setVersion(v=>v+1);};
- return <section className="gv2-panel"><div className="gv2-panel-head"><div><h3>Withdrawal requests</h3>
+ return <section className="gv2-panel gv3-withdrawal-history" aria-labelledby="gv3-withdrawal-history-title"><div className="gv2-panel-head"><div><h3 id="gv3-withdrawal-history-title">Withdrawal requests</h3>
   <p>Current status from the confirmed test contract.</p></div><button type="button" disabled={loading} onClick={refresh}>Refresh</button></div>
   {loading&&<p role="status">Loading verified requests…</p>}{error&&<p className="gv2-error" role="alert">{error}</p>}
   {data&&<>
