@@ -45,6 +45,7 @@ import {prepareUnifiedPageAction,unifiedWithdrawalWindow,type UnifiedPositionPag
 import V3ClassicOverview from './V3ClassicOverview';
 import {V3TransactionReview,useV3TransactionReview} from './V3TransactionReview';
 import V3HistoryPanel from './V3HistoryPanel';
+import V3LiveDeposits from './V3LiveDeposits';
 import V3KeeperStatus from './V3KeeperStatus';
 import V3PayoutReceipt from './V3PayoutReceipt';
 import V3WithdrawalHistory from './V3WithdrawalHistory';
@@ -788,6 +789,8 @@ export default function V3Dashboard(){
      selectedPosition={selectedPosition} onPosition={setSelectedPosition}
      onDeposit={()=>void deposit()} onWithdraw={()=>{setRequestKind('profit');navigate('withdrawals',value);}} onReinvest={reinvest} onAccountWithdraw={singleCapital?()=>{setRequestKind('profit');navigate('withdrawals');}:undefined} onAccountReinvest={config?.unified?.accountReinvest?()=>navigate('positions','','reinvest'):undefined}
      onNetwork={()=>navigate('team')} onConnect={openWalletPicker} onWalletConnect={()=>void connect('walletconnect')}>
+     {config.unified?.portfolio&&wallet&&chain===97&&<V3LiveDeposits key={selectionScope+':'+wallet}
+      wallet={wallet} config={config} onHistory={()=>navigate('history')}/>}
      {portfolioTiming}
      <V3TradingDesk view={view}/>
     </V3ClassicOverview>}

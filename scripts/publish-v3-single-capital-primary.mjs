@@ -9,7 +9,7 @@ import {SINGLE_CAPITAL_PROFILE,REFERRAL_PROFIT_PROFILE,MANUAL_REINVEST_PROFILE,U
 import {readPinnedProof} from './v3-unified-site-preview-preflight.mjs';
 import {verifyUnifiedRelease} from './verify-v3-unified-release.mjs';
 import {withUnifiedReadRpc} from './v3-unified-verification-rpc.mjs';
-import {verifyActiveWorker} from './v3-unified-worker-readiness.mjs';
+import {siteWorkerSource,verifyActiveWorker} from './v3-unified-worker-readiness.mjs';
 import {readWalletConfig} from './read-v3-wallet-config.mjs';
 
 export function primaryReleaseEnv(proof,operator,wallet,profile=SINGLE_CAPITAL_PROFILE){
@@ -46,7 +46,8 @@ async function main(){
  const profile=unifiedProfileForFlag(flag);
  const proofPath=path.join(profile.stateDirectory,'deployment-proof.json');
  const proof=readPinnedProof(proofPath,digest);
- const ready=verifyActiveWorker({sha,digest,vault:proof.vault},profile);
+ const siteOnly=process.env.GLOBAL_V3_PRIMARY_SITE_ONLY==='1';
+ const ready=verifyActiveWorker({sha:siteWorkerSource(sha,profile),digest,vault:proof.vault},profile);
  if(profile===PORTFOLIO_PROFILE&&ready.gasReady!==true)throw Error('GLOBAL_PRIMARY_PORTFOLIO_KEEPER_NEEDS_TEST_GAS');
  if(profile===ACCOUNT_REINVEST_PROFILE&&ready.gasReady!==true)throw Error('GLOBAL_PRIMARY_ACCOUNT_REINVEST_KEEPER_NEEDS_TEST_GAS');
  if(profile===UPLINE_RATES_PROFILE&&ready.gasReady!==true)throw Error('GLOBAL_PRIMARY_UPLINE_RATES_KEEPER_NEEDS_TEST_GAS');
@@ -110,12 +111,11 @@ async function main(){
     run(['python3','scripts/check-v3-unified-route.py',previous,work,'--'+previousProfile.mode.replace('-testnet','')]);
    }
    if(profile===PORTFOLIO_PROFILE){
-    // Account for the uploaded route, main site and rollback files together
-    // when the web root and backup directory share a filesystem.
     const dist='website/dist';
-    run(['python3','scripts/check-v3-install-inodes.py',root,dist,root,dist,'/var/backups/globaldroptrade',dist]);
+    const preview=siteOnly?[]:[root,dist];
+    run(['python3','scripts/check-v3-install-inodes.py',...preview,root,dist,'/var/backups/globaldroptrade',dist]);
    }
-   run(['bash','scripts/install-v3-unified-test-site.sh',flag,'--install-built',sha,
+   if(!siteOnly)run(['bash','scripts/install-v3-unified-test-site.sh',flag,'--install-built',sha,
     proofPath,digest,rpc,'--enable-testnet-wallets'],env);
    run(['bash','ubuntu-global-v2-site.sh','--install'],env);
    console.log('GLOBAL_PRIMARY_STAGE=COMPLETE');
