@@ -40,7 +40,9 @@ export async function sendSponsoredCheckIn(provider:Eip1193Provider,wallet:strin
  let signed;
  try{signed=await provider.request({method:'eth_signTransaction',params:[transaction]});}
  catch(error){
-  if((error as {code?:number})?.code===4001)throw Error('Renewal was declined in your wallet.');
+  const reason=error as {code?:number|string;info?:{error?:{code?:number}}}|null;
+  if(reason?.code===4001||reason?.code==='ACTION_REJECTED'||reason?.info?.error?.code===4001)
+   throw Error('Renewal was declined in your wallet.');
   throw new SponsorUnavailable('This wallet could not sign a zero-fee transaction. No transaction was sent.');
  }
  const raw=typeof signed==='string'?signed:signed?.raw;

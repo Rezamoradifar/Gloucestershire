@@ -1,6 +1,6 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {Transaction,Wallet,id,type Eip1193Provider} from 'ethers';
-import {sendSponsoredCheckIn} from '../src/v3-sponsored-checkin';
+import {sendSponsoredCheckIn,SponsorUnavailable} from '../src/v3-sponsored-checkin';
 import {confirmV3Transaction} from '../src/v3-actions';
 
 vi.mock('../src/v3-actions',async importOriginal=>({
@@ -40,6 +40,29 @@ describe('sponsored portfolio activity',()=>{
   const {send}=fixture({Sponsorable:true});
   await send();
   expect(confirmV3Transaction).toHaveBeenCalledOnce();
+ });
+ it('respects wallet cancellation without offering a fee-bearing retry',async()=>{
+  const {request,send,relay}=fixture(true);
+  const original=request.getMockImplementation()!;
+  request.mockImplementation(async call=>{
+   if(call.method==='eth_signTransaction')throw Object.assign(Error('Rejected'),{code:'ACTION_REJECTED'});
+   return original(call);
+  });
+  const failure=await send().catch(error=>error);
+  expect(failure).toHaveProperty('message','Renewal was declined in your wallet.');
+  expect(failure).not.toBeInstanceOf(SponsorUnavailable);
+  expect(relay).toHaveBeenCalledTimes(1);
+ });
+ it('keeps an uncertain relay submission in verification without offering another payment',async()=>{
+  const {request,send,relay}=fixture(true);
+  relay.mockResolvedValueOnce(Response.json({jsonrpc:'2.0',id:1,result:{sponsorable:true}}))
+   .mockRejectedValueOnce(Error('Relay timed out'));
+  vi.mocked(confirmV3Transaction).mockRejectedValueOnce(Error('Check its receipt before retrying.'));
+  const failure=await send().catch(error=>error);
+  expect(failure).toHaveProperty('message','Check its receipt before retrying.');
+  expect(failure).not.toBeInstanceOf(SponsorUnavailable);
+  expect(confirmV3Transaction).toHaveBeenCalledOnce();
+  expect(request.mock.calls.map(([call])=>call.method)).not.toContain('eth_sendTransaction');
  });
  it.each([{sponsorable:false,Sponsorable:true},{Sponsorable:'true'},{}])(
   'stops ambiguous or missing sponsor approvals before signing',async quote=>{

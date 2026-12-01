@@ -170,6 +170,12 @@ export async function confirmV3Transaction(walletProvider:Eip1193Provider,wallet
      !again||again.status!==1||again.hash.toLowerCase()!==hash.toLowerCase()||
      again.blockNumber!==receipt.blockNumber||again.blockHash.toLowerCase()!==receipt.blockHash.toLowerCase())
    throw Error('TRANSACTION_IDENTITY_MISMATCH');
+  if(action==='registration'&&config.unified){
+   const [parent]=EVENTS.decodeFunctionData('register',data);
+   const member=await session.vault.users(wallet,{blockTag:receipt.blockNumber});
+   if(!member.registered||getAddress(member.referrer)!==getAddress(parent))
+    throw Error('REGISTRATION_STATE_MISMATCH');
+  }
   const finalBlock=await p.getBlock(receipt.blockNumber);
   const finalHeight=await p.getBlockNumber();
   if(!finalBlock?.hash||finalBlock.hash.toLowerCase()!==receipt.blockHash.toLowerCase()||
@@ -406,19 +412,7 @@ export async function sendV3UnifiedRegistration(walletProvider:Eip1193Provider,w
  if(options.enabled!==true)throw Error('The unified testnet preview is read-only.');
  if(!config?.unified)throw Error('The verified unified testnet contract is required.');
  const who=getAddress(wallet),parent=getAddress(referrer);
- const hash=await sendV3ActionCore(walletProvider,who,{kind:'register',referrer:parent},config,options.onProgress);
- let session:Awaited<ReturnType<typeof v3ReadSession>>|undefined;
- try{
-  session=await v3ReadSession(walletProvider,who,config,true);
-  const user=await session.vault.users(who,session.options);
-  if(!user.registered||getAddress(user.referrer)!==parent)throw Error('REGISTRATION_STATE_MISMATCH');
-  const canonical=await session.provider.send('eth_getBlockByNumber',[toQuantity(session.block.number),false]);
-  if(!session.block.hash||!canonical?.hash||String(canonical.hash).toLowerCase()!==session.block.hash.toLowerCase())
-   throw Error('REGISTRATION_BLOCK_CHANGED');
- }catch{
-  throw Error('Registration transaction '+hash+' was confirmed but its account state could not be verified. Check wallet history before retrying.');
- }finally{session?.provider.destroy();}
- return hash;
+ return sendV3ActionCore(walletProvider,who,{kind:'register',referrer:parent},config,options.onProgress);
 }
 // The unified flow plans exact sources and verifies their common destination.
 export async function sendV3UnifiedReinvestment(walletProvider:Eip1193Provider,wallet:string,amount:bigint,

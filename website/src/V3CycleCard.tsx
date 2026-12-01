@@ -1,3 +1,4 @@
+import {useState,type ReactNode} from 'react';
 import {useV3ChainClock} from './use-v3-chain-clock';
 import {ArrowRight,Clock3,RefreshCw,ShieldCheck} from 'lucide-react';
 import type {V3Snapshot} from './v3-chain';
@@ -7,10 +8,12 @@ import {formatV3Amount as money,v3TierName} from './v3-format';
 import DigitalValue from './DigitalValue';
 import {formatUtcTime} from './utc-time';
 
-export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnabled=false,onStatus,checking=false,sponsorIssue,onSupport}:{
- view:V3Snapshot;busy:boolean;unifiedEnabled?:boolean;onStatus?:()=>void;checking?:boolean;onCheckIn:()=>void;onPositions:()=>void;sponsorIssue?:string;onSupport?:()=>void;
+export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnabled=false,onStatus,checking=false,sponsorIssue,onSupport,registrationForm,onDeposit,onWalletPaidCheckIn,transactionMessages}:{
+ view:V3Snapshot;busy:boolean;unifiedEnabled?:boolean;onStatus?:()=>void|Promise<number|undefined>;checking?:boolean;onCheckIn:()=>void;onPositions:()=>void;sponsorIssue?:string;onSupport?:()=>void;
+ registrationForm?:ReactNode;onDeposit?:()=>void;onWalletPaidCheckIn?:()=>void;transactionMessages?:ReactNode;
 }){
  const now=useV3ChainClock(view);
+ const [checkedBlock,setCheckedBlock]=useState<number|null>(null);
  const elapsed=now-view.asOf;
  const unified=view.unifiedPage!==undefined;
  if(unified&&!view.portfolio&&(!unifiedEnabled||!view.unifiedPage))return <section className="gv3-cycle" aria-label="Unified test cycle">
@@ -40,6 +43,7 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
   view.suspended?'This test account is suspended.':
   view.capital<10n*10n**18n?'A minimum of 10 USDT principal is required.':
   view.capital>50_000n*10n**18n&&!view.vipKyc?'VIP verification is required for this principal amount.':
+  view.portfolio&&!view.lastCheckIn?'Activate this account to start its 24-hour activity window.':
   cycle.activityRemaining===0?'Check in on chain to renew the 24-hour activity window.':
   !view.eligible?'Eligibility was not confirmed at the last verified block. Refresh your account.':
   'Check-in expires in '+v3Countdown(cycle.activityRemaining)+'.';
@@ -57,10 +61,17 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
   const keeperLow=view.keeper?.gasWei!=null&&view.keeper.gasWei<1000000000000000n;
   const dueStatus=!active?'Waiting for account eligibility':keeperLow?'Waiting for platform gas':'Due for keeper verification';
   const activityDisabled=busy||needsCapital||!unifiedEnabled||!view.registered||view.suspended||view.paused||checkInWait>0;
+  const needsDeposit=view.capital<10n*10n**18n;
+  const readyForActivity=view.registered&&!needsDeposit;
+  const checkStatus=async()=>{
+   setCheckedBlock(null);
+   const block=await onStatus?.();
+   if(typeof block==='number')setCheckedBlock(block);
+  };
   return <section className="gv3-cycle gdp-timing" aria-labelledby="portfolio-timing-title">
    <header><div><h2 id="portfolio-timing-title" tabIndex={-1}>Account timing</h2>
     {view.registered&&Number.isInteger(view.tier)&&<strong>Plan {view.tier+1} · {v3TierName(view.tier)}</strong>}</div>
-    <button type="button" className="gdp-free-check" aria-busy={checking} disabled={checking} onClick={onStatus}>
+    <button type="button" className="gdp-free-check" aria-busy={checking} disabled={checking} onClick={checkStatus}>
      <RefreshCw size={16} aria-hidden="true"/>{checking?'Checking status…':'Check status · Free'}</button></header>
    <div className="gdp-clocks">
     <div className="gdp-clock"><h3><Clock3 size={17} aria-hidden="true"/>Next earnings cycle</h3>
@@ -76,11 +87,21 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
      <small>{active?'Eligible':activityReason}</small>
     </div>
    </div>
-   <div className="gdp-timing-actions"><span>{checkInWait>0?'Renewal opens '+formatUtcTime(view.lastCheckIn+3600):'Viewing status uses no gas or signature.'}</span>
-    <button type="button" disabled={activityDisabled} onClick={onCheckIn}>Renew activity · Free</button></div>
+   <div className="gdp-timing-actions"><span role="status">{checking?'Reading account status…':
+    checkedBlock===view.block?'Status checked at block '+view.block.toLocaleString('en-US')+'. No gas used.':
+    'Viewing status uses no gas or signature.'}</span>
+    {readyForActivity&&<button type="button" disabled={activityDisabled} onClick={onCheckIn}>
+     {expiry===null?'Activate account · Free':'Renew activity · Free'}</button>}</div>
+   {readyForActivity&&checkInWait>0&&<small>Renewal opens {formatUtcTime(view.lastCheckIn+3600)}.</small>}
+   {!view.registered&&registrationForm}
+   {!readyForActivity&&onDeposit&&<button type="button" disabled={busy||!unifiedEnabled||view.suspended||view.paused}
+    onClick={onDeposit}>{view.registered?'Open deposit form':'Register with first deposit'}</button>}
    {keeperLow&&<p className="gdp-sponsor-status">Automatic earnings are waiting for the platform to fund its keeper.</p>}
-   {sponsorIssue&&<div className="gdp-sponsor-status" role="status"><p>{sponsorIssue}</p>
-    {onSupport&&<button type="button" onClick={onSupport}>Contact support about renewal</button>}</div>}
+   {sponsorIssue&&<div className="gdp-sponsor-status"><p role="status">{sponsorIssue}</p><div className="gdp-renewal-options">
+    {onWalletPaidCheckIn&&readyForActivity&&!activityDisabled&&<button type="button" onClick={onWalletPaidCheckIn}>
+     {expiry===null?'Activate with tBNB fee':'Renew with tBNB fee'}</button>}
+    {onSupport&&<button type="button" onClick={onSupport}>Contact support about renewal</button>}</div></div>}
+   {transactionMessages}
    <details><summary>Cycle estimate and positions</summary>{forecast}
     <button type="button" onClick={onPositions}>View investment account <ArrowRight size={15}/></button></details>
   </section>;
