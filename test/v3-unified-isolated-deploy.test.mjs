@@ -63,7 +63,14 @@ test('isolated chain-97 deployment journals before broadcast, proves components 
    const other=new Wallet(secrets[2],provider);
    const uncertain={...common,directory:uncertainDir,signer:other,expectedDeployer:other.address,waitReceipt};
    provider.broadcastTransaction=async raw=>{await broadcast(raw);throw Error('simulated RPC timeout');};
-   await assert.rejects(deployUnifiedIsolated(uncertain),/simulated RPC timeout/);
+   const phases=[];
+   const beforeJournal=()=>{
+    assert.equal(phases.at(-1),'journal-transaction');
+    assert.equal(fs.existsSync(path.join(uncertainDir,'pending.json')),false);
+   };
+   await assert.rejects(deployUnifiedIsolated({...uncertain,beforeJournal,onPhase:phase=>phases.push(phase)}),
+    /simulated RPC timeout/);
+   assert.equal(phases.at(-1),'broadcast');
    const pending=JSON.parse(fs.readFileSync(path.join(uncertainDir,'pending.json'),'utf8'));
    assert.equal(pending.status,'PREPARED');
    assert.equal(fs.existsSync(path.join(uncertainDir,'deployment-proof.json')),false);

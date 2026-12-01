@@ -3,7 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
 import {FetchRequest, toUtf8Bytes} from 'ethers';
-import {createUnifiedRpcProvider, withUnifiedReadRpc as verifyWithConfiguredRpc} from '../scripts/v3-unified-verification-rpc.mjs';
+import {createUnifiedRpcProvider, withUnifiedDeployRpc, withUnifiedReadRpc as verifyWithConfiguredRpc} from '../scripts/v3-unified-verification-rpc.mjs';
 
 const primary = 'https://bsc-testnet-rpc.publicnode.com';
 const alternate = 'https://bsc-prebsc-dataseed.bnbchain.org';
@@ -100,6 +100,33 @@ test('a transport failure on the fixed worker provider does not replay a submiss
   } finally {
     provider.destroy();
   }
+});
+
+test('deployment preparation can fail over to another BNB endpoint before persisting a signed intent', async t => {
+  const {opened, closed, createProvider} = trackProviders();
+  t.mock.method(console, 'error', () => {});
+  const result = await withUnifiedDeployRpc(official, async ({url}, seal) => {
+    if (url === official) throw connectionTimeout();
+    seal();
+    return url;
+  }, createProvider);
+  assert.equal(result, alternate);
+  assert.deepEqual(opened, [official, alternate]);
+  assert.deepEqual(closed, opened);
+});
+
+test('a transport error after sealing an intent never starts a second deployment', async t => {
+  const {opened, closed, createProvider} = trackProviders();
+  const error = connectionTimeout();
+  let submissions = 0;
+  await assert.rejects(withUnifiedDeployRpc(official, async (provider, seal) => {
+    seal();
+    submissions++;
+    throw error;
+  }, createProvider), error);
+  assert.equal(submissions, 1);
+  assert.deepEqual(opened, [official]);
+  assert.deepEqual(closed, opened);
 });
 
 test('concurrent public verification requests are paced on the wire', async t => {
@@ -212,6 +239,32 @@ test('exhausted independent proof readers leave verification failed and never us
   }, createProvider), /UNIFIED_VERIFICATION_RPC_UNAVAILABLE/);
   assert.deepEqual(opened, [primary, dRpc, last, omnia, zan]);
   assert.deepEqual(closed, opened);
+});
+
+test('recovery checks other independent readers when a receipt is missing or still confirming', async t => {
+  const {opened, closed, createProvider} = trackProviders();
+  t.mock.method(console, 'error', () => {});
+  const result = await withUnifiedReadRpc(official, 'recover-deploy', async ({url}) => {
+    if (url === primary) throw Error('UNIFIED_ORIGINAL_RECEIPT_UNAVAILABLE');
+    if (url === dRpc) throw connectionTimeout();
+    if (url === last) throw Error('UNIFIED_DEPLOYMENT_NOT_CONFIRMED');
+    return 'recovered';
+  }, createProvider);
+  assert.equal(result, 'recovered');
+  assert.deepEqual(opened, [primary, dRpc, last, omnia]);
+  assert.deepEqual(closed, opened);
+});
+
+test('recovery keeps an unconfirmed receipt status and stops on a conflicting chain transaction', async () => {
+  const {opened, createProvider} = trackProviders();
+  await assert.rejects(withUnifiedReadRpc(primary, 'recover-deploy', async ({url}) => {
+    throw Error(url === dRpc ? 'UNIFIED_DEPLOYMENT_NOT_CONFIRMED' : 'UNIFIED_ORIGINAL_RECEIPT_UNAVAILABLE');
+  }, createProvider), /UNIFIED_DEPLOYMENT_NOT_CONFIRMED/);
+  assert.deepEqual(opened, [primary, dRpc, last, omnia, zan]);
+  await assert.rejects(withUnifiedReadRpc(primary, 'recover-deploy', async () => {
+    throw Error('UNIFIED_CHAIN_TRANSACTION_MISMATCH');
+  }, createProvider), /UNIFIED_CHAIN_TRANSACTION_MISMATCH/);
+  assert.deepEqual(opened, [primary, dRpc, last, omnia, zan, primary]);
 });
 
 test('pre-deploy-check can complete on a new independent reader after the original three are unavailable', async () => {

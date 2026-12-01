@@ -11,7 +11,7 @@ import {openUnifiedJournal} from './v3-unified-keeper-journal.mjs';
 import {waitV3DeploymentReceipt} from './v3-deploy-receipt-poll.mjs';
 import {recheckUnifiedBlock} from './verify-v3-unified-deployment.mjs';
 import {verifyUnifiedRelease} from './verify-v3-unified-release.mjs';
-import {createUnifiedRpcProvider,withUnifiedReadRpc} from './v3-unified-verification-rpc.mjs';
+import {transportReason,withUnifiedDeployRpc,withUnifiedReadRpc} from './v3-unified-verification-rpc.mjs';
 export {verifyUnifiedRelease} from './verify-v3-unified-release.mjs';
 
 import {UNIFIED_TOKEN,UNIFIED_TOKEN_RUNTIME_HASH,UNIFIED_DEPLOYER,UNIFIED_MANAGER,UNIFIED_FEE_RECEIVER,
@@ -19,6 +19,10 @@ import {UNIFIED_TOKEN,UNIFIED_TOKEN_RUNTIME_HASH,UNIFIED_DEPLOYER,UNIFIED_MANAGE
 
 const DEPLOYER=getAddress(UNIFIED_DEPLOYER);
 const RPCS=new Set(['https://bsc-testnet-dataseed.bnbchain.org','https://bsc-testnet-rpc.publicnode.com']);
+const SAFE_DEPLOY_ERROR_CODES=new Set([
+ 'ENOSPC','EDQUOT','EACCES','EPERM','ENOENT','EIO','EROFS','CALL_EXCEPTION','INSUFFICIENT_FUNDS',
+ 'NONCE_EXPIRED','REPLACEMENT_UNDERPRICED','INVALID_ARGUMENT','BAD_DATA','SERVER_ERROR','UNKNOWN_ERROR',
+]);
 
 function writeProof(directory,proof){
  const temporary=path.join(directory,'.proof-'+randomBytes(12).toString('hex'));
@@ -36,7 +40,7 @@ function writeProof(directory,proof){
  }
 }
 
-async function verifyPrivateProofFile(provider,profile) {
+function readPrivateProofFile(profile) {
  const filename=path.join(profile.stateDirectory,'deployment-proof.json');
  if (fs.realpathSync(filename) !== filename) throw Error('UNIFIED_PROOF_SYMLINK');
  const file=fs.openSync(filename,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);
@@ -48,20 +52,27 @@ async function verifyPrivateProofFile(provider,profile) {
   }
   bytes=fs.readFileSync(file);
  } finally { fs.closeSync(file); }
+ return bytes;
+}
+
+async function verifyPrivateProofFile(provider,profile) {
+ const bytes=readPrivateProofFile(profile);
  await verifyUnifiedRelease(provider,JSON.parse(bytes.toString('utf8')),DEPLOYER,profile);
  return createHash('sha256').update(bytes).digest('hex');
 }
 
 export async function deployUnifiedIsolated({provider,signer,directory,expectedDeployer=DEPLOYER,
  profile=UNIFIED_PROFILE,compile=deploymentArtifact(profile).compile,
- waitReceipt=waitV3DeploymentReceipt}){
+ waitReceipt=waitV3DeploymentReceipt,beforeJournal=()=>{},onPhase=()=>{}}){
  if(!(signer instanceof Wallet)||signer.provider!==provider||
     getAddress(await signer.getAddress())!==getAddress(expectedDeployer))
   throw Error('UNIFIED_DEDICATED_DEPLOYER_REQUIRED');
+ onPhase('open-journal');
  const journal=openUnifiedJournal(directory);
  try{
   if(journal.read()||fs.existsSync(path.join(directory,'deployment-proof.json')))
    throw Error('UNIFIED_PREVIOUS_DEPLOYMENT_NEEDS_REVIEW');
+  onPhase('prepare-transaction');
   const artifacts=compile(),artifact=artifacts[deploymentArtifact(profile).name];
   const plan=await planUnifiedDeployment({provider,from:expectedDeployer,profile,compile:()=>artifacts});
   if(plan.initcodeHash.toLowerCase()!==profile.initcodeHash)
@@ -83,6 +94,7 @@ export async function deployUnifiedIsolated({provider,signer,directory,expectedD
    throw Error('UNIFIED_DEPLOY_CHAIN_OR_NONCE_CHANGED');
   if(await provider.getCode(plan.candidateAddress)!=='0x')throw Error('UNIFIED_CANDIDATE_ADDRESS_OCCUPIED');
   await recheckUnifiedBlock(provider,{number:plan.block,hash:plan.blockHash});
+  onPhase('sign-transaction');
   const raw=await signer.signTransaction({type:0,chainId:97,nonce,data:request.data,value:0,
    gasLimit:BigInt(plan.gasLimit),gasPrice:BigInt(plan.gasPriceWei)});
   const signed=Transaction.from(raw),hash=keccak256(raw);
@@ -90,19 +102,24 @@ export async function deployUnifiedIsolated({provider,signer,directory,expectedD
      signed.nonce!==nonce||keccak256(signed.data)!==plan.initcodeHash)
    throw Error('UNIFIED_SIGNED_TRANSACTION_MISMATCH');
   // Failure or process death after this line is ambiguous and never retried automatically.
+  onPhase('journal-transaction');
+  beforeJournal();
   journal.prepare({status:'PREPARED',chainId:97,hash,nonce,sender:plan.sender,
    candidateAddress:plan.candidateAddress,initcodeHash:plan.initcodeHash,
    tokenRuntimeHash:UNIFIED_TOKEN_RUNTIME_HASH,gasLimit:plan.gasLimit,gasPriceWei:plan.gasPriceWei});
+  onPhase('broadcast');
   const sent=await provider.broadcastTransaction(raw);
   if(sent.hash.toLowerCase()!==hash.toLowerCase())throw Error('UNIFIED_BROADCAST_HASH_MISMATCH_INSPECT_JOURNAL');
   journal.markBroadcast(hash);
+  onPhase('confirm-receipt');
   const receipt=await waitReceipt(provider,hash,{confirmations:3});
-  return await recordConfirmedDeployment(provider,journal,directory,expectedDeployer,receipt,profile);
+  return await recordConfirmedDeployment(provider,journal,directory,expectedDeployer,receipt,profile,onPhase);
  }finally{journal.close();}
 }
 
 // Both paths reconcile the original signed intent against its canonical receipt.
-async function recordConfirmedDeployment(provider, journal, directory, expectedDeployer, receipt, profile) {
+async function recordConfirmedDeployment(provider, journal, directory, expectedDeployer, receipt, profile, onPhase) {
+ onPhase('verify-deployment');
  const record = journal.read();
  const sender = getAddress(expectedDeployer);
  if (!record || record.sender !== sender || record.candidateAddress !== getCreateAddress({from:sender, nonce:record.nonce}) ||
@@ -137,20 +154,24 @@ async function recordConfirmedDeployment(provider, journal, directory, expectedD
   initcodeHash:profile.initcodeHash, tokenRuntimeHash:UNIFIED_TOKEN_RUNTIME_HASH,
   vaultRuntimeHash:keccak256(vaultCode), bookRuntimeHash:keccak256(bookCode), networkRuntimeHash:keccak256(networkCode)};
  await verifyUnifiedRelease(provider,proof,sender,profile);
+ onPhase('write-proof');
  writeProof(directory,proof);
  if (record.status !== 'CONFIRMED') journal.markConfirmed(hash);
  return {...proof, siteUpdated:false, migrationPerformed:false};
 }
 
-export async function recoverUnifiedDeployment({provider, directory, expectedDeployer=DEPLOYER, profile=UNIFIED_PROFILE}) {
+export async function recoverUnifiedDeployment({provider, directory, expectedDeployer=DEPLOYER, profile=UNIFIED_PROFILE,
+ onPhase=()=>{}}) {
+ onPhase('open-journal');
  const journal = openUnifiedJournal(directory);
  try {
   const record = journal.read();
   if (!record) throw Error('UNIFIED_DEPLOYMENT_JOURNAL_NOT_FOUND');
   if (fs.existsSync(path.join(directory,'deployment-proof.json'))) throw Error('UNIFIED_PROOF_ALREADY_EXISTS');
+  onPhase('recover-receipt');
   const receipt = await provider.getTransactionReceipt(record.hash);
   if (!receipt) throw Error('UNIFIED_ORIGINAL_RECEIPT_UNAVAILABLE');
-  return await recordConfirmedDeployment(provider,journal,directory,expectedDeployer,receipt,profile);
+  return await recordConfirmedDeployment(provider,journal,directory,expectedDeployer,receipt,profile,onPhase);
  } finally { journal.close(); }
 }
 
@@ -177,7 +198,8 @@ function readServerSigner(provider){
 }
 
 if(process.argv[1]&&fileURLToPath(import.meta.url)===path.resolve(process.argv[1])){
- let provider;
+ let phase='arguments';
+ const onPhase=value=>{ phase=value; };
  try{
   const args=process.argv.slice(2);
   const [mode,rpc,flag]=args;
@@ -185,11 +207,12 @@ if(process.argv[1]&&fileURLToPath(import.meta.url)===path.resolve(process.argv[1
    throw Error('UNIFIED_ARGUMENTS_EXPECT_MODE_AND_ALLOWED_RPC');
   }
   const profile=unifiedProfileForFlag(flag),directory=profile.stateDirectory;
-  if(mode==='--deploy-testnet'||mode==='--recover-existing')provider=createUnifiedRpcProvider(rpc);
   if(mode==='--verify-existing') {
+   onPhase('verify-existing-proof');
    const digest=await withUnifiedReadRpc(rpc,'existing-proof',reader=>verifyPrivateProofFile(reader,profile));
    console.log('UNIFIED_DEPLOYMENT_PROOF_SHA256='+digest);
   } else if(mode==='--check') {
+   onPhase('independent-preflight');
    const artifacts=deploymentArtifact(profile).compile();
    const plan=await withUnifiedReadRpc(rpc,'pre-deploy-check',reader=>
     planUnifiedDeployment({provider:reader,from:DEPLOYER,profile,compile:()=>artifacts}));
@@ -198,24 +221,33 @@ if(process.argv[1]&&fileURLToPath(import.meta.url)===path.resolve(process.argv[1
    }
    console.log('UNIFIED_TESTNET_ESTIMATE '+JSON.stringify(plan));
   } else if(mode==='--recover-existing') {
-   await recoverUnifiedDeployment({provider,directory,profile});
-   const digest=await verifyPrivateProofFile(provider,profile);
+   onPhase('recover-receipt');
+   await withUnifiedReadRpc(rpc,'recover-deploy',provider=>
+    recoverUnifiedDeployment({provider,directory,profile,onPhase}));
+   onPhase('read-recovered-proof');
+   const digest=createHash('sha256').update(readPrivateProofFile(profile)).digest('hex');
    console.log('UNIFIED_DEPLOYMENT_PROOF_SHA256='+digest);
   } else {
    if(process.getuid()!==0||hostname().split('.')[0]!=='vps-luna-2585') {
     throw Error('UNIFIED_SERVER_SIGNER_REQUIRES_GLOBAL_VPS');
    }
    // The testnet profiles share a dedicated gas signer.
+   onPhase('deployment-lock');
    const lock=openUnifiedJournal('/var/lib/globaldroptrade/v3-testnet-deploy-lock');
    try{
-    const result=await deployUnifiedIsolated({provider,signer:readServerSigner(provider),directory,profile});
+    const result=await withUnifiedDeployRpc(rpc,(provider,beforeJournal)=>{
+     onPhase('read-signer');
+     return deployUnifiedIsolated({provider,signer:readServerSigner(provider),directory,profile,beforeJournal,onPhase});
+    });
     console.log('UNIFIED_TESTNET_DEPLOYED '+JSON.stringify(result));
    }finally{lock.close();}
   }
  }catch(error){
   // Do not print RPC payloads, signed transactions, local file contents or keys.
-  const code=String(error?.message||'UNIFIED_DEPLOY_FAILED').split('\n')[0];
-  console.error('UNIFIED_TESTNET_DEPLOY_BLOCKED '+(/^UNIFIED_[A-Z0-9_]+$/.test(code)?code:'INSPECT_PRIVATE_JOURNAL_AND_RPC'));
+  const message=error?.message;
+  const code=/^(?:UNIFIED_|V3_DEPLOY_RECEIPT_)[A-Z0-9_]{1,100}$/.test(message) ? message
+   : transportReason(error) ?? (SAFE_DEPLOY_ERROR_CODES.has(error?.code) ? error.code : 'INSPECT_PRIVATE_JOURNAL_AND_RPC');
+  console.error('UNIFIED_TESTNET_DEPLOY_BLOCKED '+code+' phase='+phase);
   process.exitCode=1;
- }finally{provider?.destroy();}
+ }
 }

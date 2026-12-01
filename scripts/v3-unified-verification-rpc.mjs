@@ -86,6 +86,27 @@ export function createUnifiedRpcProvider(url, timeout = 15000, privateReader = f
   return new JsonRpcProvider(rpcRequest(url, timeout, privateReader, verificationSignal), 97, rpcOptions);
 }
 
+// Only preparation can move to another official endpoint. The caller seals
+// the attempt before persisting a signed intent, even if persistence fails.
+export async function withUnifiedDeployRpc(preferred, deploy, createProvider = createUnifiedRpcProvider) {
+  if (!allowedPrimary.has(preferred)) throw Error('UNIFIED_DEPLOYMENT_RPC_NOT_ALLOWED');
+  const endpoints = bnbChainReaders.includes(preferred) ? [...new Set([preferred, ...bnbChainReaders])] : [preferred];
+  for (const [index, url] of endpoints.entries()) {
+    let provider;
+    let sealed = false;
+    try {
+      provider = createProvider(url);
+      return await deploy(provider, () => { sealed = true; });
+    } catch (error) {
+      const reason = transportReason(error);
+      if (sealed || !reason || index === endpoints.length - 1) throw error;
+      console.error('UNIFIED_DEPLOYMENT_RPC_UNREACHABLE phase=prepare-transaction endpoint=' + url + ' reason=' + reason);
+    } finally {
+      provider?.destroy();
+    }
+  }
+}
+
 const workerReads = new Set([
   'eth_chainId', 'eth_blockNumber', 'eth_call', 'eth_estimateGas', 'eth_gasPrice', 'eth_feeHistory',
   'eth_maxPriorityFeePerGas', 'eth_getBalance', 'eth_getCode', 'eth_getStorageAt', 'eth_getLogs',
@@ -180,7 +201,8 @@ function managedArchiveRpc() {
 export async function withUnifiedReadRpc(preferred, phase, read, createProvider = createUnifiedRpcProvider,
     {readPrivateRpc = managedArchiveRpc, wait = delay} = {}) {
   if (!allowedPrimary.has(preferred)) throw Error('UNIFIED_VERIFICATION_RPC_NOT_ALLOWED');
-  const independent = phase === 'existing-proof' || phase === 'pre-deploy-check';
+  const recovering = phase === 'recover-deploy';
+  const independent = recovering || phase === 'existing-proof' || phase === 'pre-deploy-check';
   const managed = readPrivateRpc();
   const endpoints = new Set([managed, preferred, preBsc, publicNode, dRpc, onFinality, omnia, zan, ...bnbChainReaders].filter(url =>
     url && !(independent && deploymentHosts.has(new URL(url).hostname.replace(/\.$/, '')))));
@@ -189,6 +211,7 @@ export async function withUnifiedReadRpc(preferred, phase, read, createProvider 
   const rounds = ['pre-deploy-check', 'pre-build', 'post-build', 'primary-build'].includes(phase) ? 2 : 1;
   const deferred = new Set();
   let backoff = 10000;
+  let receiptStatus;
   for (let round = 0; round < rounds; round++) {
     if (round > 0) {
       if (deferred.size === endpoints.size) break;
@@ -205,6 +228,14 @@ export async function withUnifiedReadRpc(preferred, phase, read, createProvider 
         if (isPrivate && await provider.send('eth_chainId', []) !== '0x61') throw Error('UNIFIED_TESTNET_CHAIN_REQUIRED');
         return await read(provider);
       } catch (error) {
+        if (recovering && error?.message === 'UNIFIED_ORIGINAL_RECEIPT_UNAVAILABLE') {
+          receiptStatus ??= 'UNIFIED_ORIGINAL_RECEIPT_UNAVAILABLE';
+          continue;
+        }
+        if (recovering && error?.message === 'UNIFIED_DEPLOYMENT_NOT_CONFIRMED') {
+          receiptStatus = 'UNIFIED_DEPLOYMENT_NOT_CONFIRMED';
+          continue;
+        }
         const reason = transportReason(error);
         if (!reason) {
           // Ethers may attach the entire credential-bearing request to an error.
@@ -225,5 +256,5 @@ export async function withUnifiedReadRpc(preferred, phase, read, createProvider 
       }
     }
   }
-  throw Error('UNIFIED_VERIFICATION_RPC_UNAVAILABLE');
+  throw Error(receiptStatus ?? 'UNIFIED_VERIFICATION_RPC_UNAVAILABLE');
 }
