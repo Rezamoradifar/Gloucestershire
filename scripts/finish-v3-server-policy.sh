@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Publish a temporary manager-wallet setup page, then finish the existing V10 install.
+# Finish the existing V10 install after one wallet approval, independent of SSH.
 set -Eeuo pipefail
 umask 077
 
-[[ $# == 1 && $1 =~ ^[0-9a-f]{40}$ && $(id -u) == 0 && $(hostname -s) == vps-luna-2585 ]] || {
+[[ ( $# == 1 || ( $# == 2 && $2 == --service ) ) &&
+   $1 =~ ^[0-9a-f]{40}$ && $(id -u) == 0 && $(hostname -s) == vps-luna-2585 ]] || {
   echo V10_KEEPER_SETUP_WRONG_HOST_OR_RELEASE >&2
   exit 1
 }
@@ -12,6 +13,12 @@ release=ddafd69157d3ec9286b93318c73c0dba1b817837
 github=https://raw.githubusercontent.com/Rezamoradifar/Gloucestershire
 worker=/opt/global-v3-server-policy-worker/$release
 state=/var/lib/globaldroptrade/v3-server-policy-testnet
+unit=global-v10-keeper-finish
+origin=https://globaldroptrade.com
+page=v10-keeper-setup.html
+setup_url="$origin/$page"
+setup_digest=57a8508dcbd8a78ec1b549bbdc664a902ab543381163c60c7b174d60e297f36b
+https=(curl -fsS --noproxy '*' --max-time 15 --resolve globaldroptrade.com:443:127.0.0.1)
 case $(uname -m) in
   x86_64) arch=x64 ;;
   aarch64|arm64) arch=arm64 ;;
@@ -23,8 +30,41 @@ node=/opt/globaldroptrade-node/node-v22.23.3-linux-$arch/bin/node
    $((8#$(stat -c %a -- "$worker") & 0022)) == 0 && ! -L $worker/.release &&
    $(realpath -- "$state") == "$state" && ! -L $state/keeper-setup.flock &&
    $(stat -c %u:%a -- "$state") == 0:700 && $(cat "$worker/.release") == "$release" ]]
+
+if [[ $# == 1 ]]; then
+  [[ ! -L $state/keeper-setup-launch.flock ]]
+  exec 8>"$state/keeper-setup-launch.flock"
+  flock -n 8 || { echo V10_KEEPER_SETUP_ALREADY_STARTING >&2; exit 1; }
+  if ! systemctl is-active --quiet "$unit.service"; then
+    launcher=$(mktemp -- "$state/.keeper-launch.XXXXXXXX")
+    trap 'rm -f -- "$launcher"' EXIT
+    install -m 0700 -- "${BASH_SOURCE[0]}" "$launcher"
+    mv -T -- "$launcher" "$state/keeper-setup-runner.sh"
+    systemd-run --quiet --collect --unit="$unit" --service-type=exec \
+      --property=RuntimeMaxSec=3h --property=TimeoutStopSec=45s --property=UMask=0077 \
+      /bin/bash "$state/keeper-setup-runner.sh" "$helper_rev" --service
+  fi
+  for ((attempt=0; attempt<25; attempt++)); do
+    if served=$("${https[@]}" --max-time 2 "$setup_url" 2>/dev/null | sha256sum) &&
+       [[ ${served%% *} == "$setup_digest" ]]; then
+      echo "V10_KEEPER_SETUP_URL=$setup_url"
+      exit
+    fi
+    if ! systemctl is-active --quiet "$unit.service"; then
+      recent=$(journalctl -u "$unit.service" -n 15 --no-pager -o cat)
+      printf '%s\n' "$recent"
+      [[ $recent == *UNIFIED_TESTNET_WALLET_DASHBOARD_AVAILABLE=* ]]
+      exit
+    fi
+    sleep 1
+  done
+  echo "V10_KEEPER_SETUP_STARTING=$setup_url"
+  echo "V10_KEEPER_SETUP_STATUS=journalctl -u $unit.service -n 15 --no-pager -o cat"
+  exit
+fi
+
 exec 9>"$state/keeper-setup.flock"
-flock -n 9 || { echo V10_KEEPER_SETUP_ALREADY_RUNNING >&2; exit 1; }
+flock -w 930 9 || { echo V10_KEEPER_SETUP_ALREADY_RUNNING >&2; exit 1; }
 
 work=$(mktemp -d /tmp/global-v10-keeper.XXXXXXXX)
 stage='' public_page=''
@@ -44,7 +84,7 @@ download() {
   printf '%s  %s\n' "$digest" "$target" | sha256sum -c -
 }
 download "$release" start-v3-unified-release.sh 2f91eb8aaacf226e4641f408a1f8265f67099f4771b2397c3a0b995b76d8db27 "$work/install.sh"
-download "$helper_rev" v10-keeper-setup.html d67b9d1390be0590fb921aeef60015cf9ce644933765d61ddd2e9a381363480c "$work/setup.html"
+download "$helper_rev" "$page" "$setup_digest" "$work/setup.html"
 
 cd "$worker"
 # Workers are installed with npm --omit=dev. Import only the read-only verifier.
@@ -120,29 +160,33 @@ JS
 }
 
 if ! check_keeper; then
-  origin=https://globaldroptrade.com
-  https=(curl -fsS --noproxy '*' --max-time 15 --resolve globaldroptrade.com:443:127.0.0.1)
   "${https[@]}" "$origin/" -o "$work/root.html"
   "${https[@]}" "$origin/server-policy-test/" -o "$work/v10.html"
   nginx -T > "$work/nginx.conf" 2>/dev/null
   site_root=$(python3 scripts/verify-nginx-served-root.py --nginx-config "$work/nginx.conf" --served "$work/root.html")
   [[ -d $site_root && $(realpath -- "$site_root") == "$site_root" && $(stat -c %u -- "$site_root") == 0 &&
+     $((8#$(stat -c %a -- "$site_root") & 0022)) == 0 &&
      ! -L $site_root/server-policy-test && -f $site_root/server-policy-test/index.html ]]
   cmp -s -- "$site_root/server-policy-test/index.html" "$work/v10.html"
 
   stage=$(mktemp -- "$site_root/.v10-keeper-setup.XXXXXXXX")
-  install -m 0644 "$work/setup.html" "$stage"
-  page="v10-keeper-setup-${stage##*.}.html"
   public_page="$site_root/$page"
-  ln -- "$stage" "$public_page"
-  "${https[@]}" "$origin/$page" -o "$work/served.html"
+  if [[ -e $public_page || -L $public_page ]]; then
+    [[ -f $public_page && ! -L $public_page &&
+       $(stat -c %u:%a -- "$public_page") == 0:644 ]] &&
+      cmp -s -- "$work/setup.html" "$public_page" || { echo V10_KEEPER_SETUP_ROUTE_IN_USE >&2; exit 1; }
+    ln -fT -- "$public_page" "$stage"
+  else
+    install -m 0644 -- "$work/setup.html" "$stage"
+    ln -- "$stage" "$public_page"
+  fi
+  "${https[@]}" "$setup_url" -o "$work/served.html"
   cmp -s -- "$work/setup.html" "$work/served.html"
-  echo "V10_KEEPER_SETUP_URL=$origin/$page"
-  echo 'Open this link inside the manager wallet on your phone. Keep this session open.'
-  deadline=$((SECONDS+900))
+  echo "V10_KEEPER_SETUP_PAGE_VERIFIED=$setup_url"
+  deadline=$((SECONDS+7200))
   while ! check_keeper; do
     if (( SECONDS >= deadline )); then echo V10_KEEPER_SETUP_WAIT_EXPIRED >&2; exit 42; fi
-    sleep 15
+    sleep 30
   done
 fi
 
