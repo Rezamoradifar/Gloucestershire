@@ -131,6 +131,14 @@ esac''')
         self.assertEqual(self.log.read_text().split()[2:], ["--server-policy"])
         self.assertEqual(list(self.stages.iterdir()), [])
 
+    def test_only_server_policy_accepts_dashboard_resume(self):
+        result = self.invoke(PIN, "--server-policy", "--resume-site")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().split()[2:], ["--server-policy", "--resume-site"])
+        self.log.unlink()
+        self.assertNotEqual(self.invoke(PIN, "--portfolio", "--resume-site").returncode, 0)
+        self.assertFalse(self.log.exists())
+
     def test_server_policy_rejects_an_actual_shortfall_before_allocating_resources(self):
         for limits in [dict(INODES="1501"), dict(INODES="1920", KIB="4194303")]:
             with self.subTest(limits=limits):

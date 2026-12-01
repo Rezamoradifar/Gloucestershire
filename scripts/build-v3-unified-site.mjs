@@ -24,7 +24,7 @@ execFileSync('git',['diff','--quiet','HEAD','--']);
 const proof=readPinnedProof(proofPath,digest);
 const verifyPlan=provider=>planUnifiedPreviewSite({provider,proof,sourceSha:actual,expectedSourceSha:sha,profile});
 const plan=await withUnifiedReadRpc(rpc,'pre-build',verifyPlan);
-const worker={sha:primary?siteWorkerSource(sha,profile):sha,digest,vault:proof.vault};
+const worker={sha:siteWorkerSource(sha,profile),digest,vault:proof.vault};
 let workerReady;
 if(writes)workerReady=verifyActiveWorker(worker,profile);
 const clean={...process.env};

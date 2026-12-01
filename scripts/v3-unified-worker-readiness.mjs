@@ -6,12 +6,16 @@ import {getAddress, ZeroAddress} from 'ethers';
 import {PORTFOLIO_PROFILE,SERVER_POLICY_PROFILE,UNIFIED_PROFILE} from './v3-unified-release-pins.mjs';
 
 export function siteWorkerSource(siteSha,profile) {
-  if (process.env.GLOBAL_V3_PRIMARY_SITE_ONLY !== '1') return siteSha;
-  if (profile !== PORTFOLIO_PROFILE) throw Error('GLOBAL_PRIMARY_SITE_ONLY_PROFILE_INVALID');
+  const portfolioSiteOnly=process.env.GLOBAL_V3_PRIMARY_SITE_ONLY==='1';
+  const resumePolicySite=process.env.GLOBAL_V3_SERVER_POLICY_RESUME_SITE==='1';
+  if (!portfolioSiteOnly&&!resumePolicySite) return siteSha;
+  if (portfolioSiteOnly&&profile!==PORTFOLIO_PROFILE) throw Error('GLOBAL_PRIMARY_SITE_ONLY_PROFILE_INVALID');
+  if (resumePolicySite&&profile!==SERVER_POLICY_PROFILE) throw Error('UNIFIED_SITE_ONLY_PROFILE_INVALID');
   // Read the commit header directly so this works with a shallow checkout.
   const header = execFileSync('git', ['cat-file','commit',siteSha], {encoding:'utf8'}).split('\n\n',1)[0];
   const parents = [...header.matchAll(/^parent ([0-9a-f]{40})$/gm)];
-  if (parents.length !== 1) throw Error('GLOBAL_PRIMARY_SITE_ONLY_PARENT_INVALID');
+  if (parents.length !== 1)
+    throw Error(portfolioSiteOnly?'GLOBAL_PRIMARY_SITE_ONLY_PARENT_INVALID':'UNIFIED_SITE_ONLY_PARENT_INVALID');
   return parents[0][1];
 }
 

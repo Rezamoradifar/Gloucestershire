@@ -86,6 +86,39 @@ sys.exit(0 if valid else "GLOBAL_PANEL_COMMERCE_ROUTE_INVALID")
   done
 }
 
+verify_existing_server_policy_api() {
+  local api=/opt/globaldroptrade-api/current
+  # This mode is only for a site whose signed-activation API already shipped.
+  cmp -s server/community.mjs "$api/server/community.mjs" &&
+    cmp -s scripts/v3-server-activity-policy.mjs "$api/scripts/v3-server-activity-policy.mjs" ||
+    fail UNIFIED_SERVER_POLICY_ACTIVATION_API_MISMATCH
+  python3 scripts/v3-history-install.py probe "$api/server/v3-history-profiles.json" domain server-policy
+}
+
+resume_server_policy_site() (
+  local sha=$1 proof=$2 digest=$3
+  local -a publish=(bash scripts/install-v3-unified-test-site.sh --server-policy
+    --install-prepared "$sha" "$proof" "$digest" "$deployment_rpc")
+  export GLOBAL_V3_SERVER_POLICY_RESUME_SITE=1
+  verify_existing_server_policy_api || return $?
+  echo UNIFIED_SERVER_POLICY_RESUMING_DASHBOARD_ONLY
+  if node --input-type=module - "$sha" "$proof" "$digest" <<'JS'
+import {siteWorkerSource,verifyActiveWorker} from './scripts/v3-unified-worker-readiness.mjs';
+import {readPinnedProof} from './scripts/v3-unified-site-preview-preflight.mjs';
+import {SERVER_POLICY_PROFILE} from './scripts/v3-unified-release-pins.mjs';
+const [sha,proof,digest]=process.argv.slice(2);
+try {
+  const vault=readPinnedProof(proof,digest).vault;
+  verifyActiveWorker({sha:siteWorkerSource(sha,SERVER_POLICY_PROFILE),digest,vault},SERVER_POLICY_PROFILE);
+} catch { process.exitCode=1; }
+JS
+  then
+    publish+=(--enable-testnet-wallets)
+  fi
+  "${publish[@]}" || return $?
+  echo 'UNIFIED_TESTNET_ACTIVATION_DASHBOARD_AVAILABLE=https://globaldroptrade.com/server-policy-test/'
+)
+
 apply_release() {
   local sha=$1 proof=$2 digest on_disk worker_status=0 commerce_status=0 history_profile=optional primary=0
   local journal="${2%/*}/pending.json"
@@ -105,6 +138,11 @@ apply_release() {
   digest=$(verify_proof) || return $?
   on_disk=$(sha256sum -- "$proof") || return $?
   [[ ${on_disk%% *} == "$digest" ]] || fail UNIFIED_PROOF_CHANGED
+  if [[ ${3:-} == --resume-site ]]; then
+    [[ $route_name == server-policy-test ]] || fail UNIFIED_SITE_ONLY_PROFILE_INVALID
+    resume_server_policy_site "$sha" "$proof" "$digest"
+    return
+  fi
   if [[ ${3:-} == --primary-site-only ]]; then
     python3 scripts/v3-history-install.py probe /opt/globaldroptrade-api/current/server/v3-history-profiles.json domain portfolio || return $?
     GLOBAL_V3_PRIMARY_SITE_ONLY=1 node scripts/publish-v3-single-capital-primary.mjs --install "$sha" "$digest" "$deployment_rpc" "${profile[@]}" || return $?
@@ -235,7 +273,7 @@ install_with_available_storage() (
 
 main() {
   local sha=${1:-} checkout work arch runtime lock_dir
-  unset GLOBAL_V3_PRIMARY_SITE_ONLY
+  unset GLOBAL_V3_PRIMARY_SITE_ONLY GLOBAL_V3_SERVER_POLICY_RESUME_SITE
   [[ $(id -u) == 0 && $(hostname -s) == vps-luna-2585 ]] || fail UNIFIED_APPLY_WRONG_SERVER
   [[ $sha =~ ^[a-f0-9]{40}$ ]] || fail UNIFIED_APPLY_EXPECTED_PINNED_SHA
   case "$#:${2:-}:${3:-}" in
@@ -247,7 +285,7 @@ main() {
         [[ -s $deployment_proof && ! -L $deployment_proof ]] || fail SINGLE_CAPITAL_VERIFIED_DEPLOYMENT_REQUIRED
       fi
       ;;
-    2:--daily-capital:|3:--daily-capital:--deploy-testnet|2:--referral-profit:|3:--referral-profit:--deploy-testnet|3:--referral-profit:--primary|2:--manual-reinvest:|3:--manual-reinvest:--deploy-testnet|3:--manual-reinvest:--primary|2:--upline-rates:|3:--upline-rates:--deploy-testnet|3:--upline-rates:--primary|2:--account-reinvest:|3:--account-reinvest:--deploy-testnet|3:--account-reinvest:--primary|3:--account-reinvest:--primary-with-commerce|2:--portfolio:|3:--portfolio:--deploy-testnet|3:--portfolio:--primary|3:--portfolio:--primary-with-commerce|3:--portfolio:--primary-site-only|2:--plan-portfolio:|3:--plan-portfolio:--deploy-testnet|2:--server-activation:|3:--server-activation:--deploy-testnet|2:--server-policy:|3:--server-policy:--deploy-testnet)
+    2:--daily-capital:|3:--daily-capital:--deploy-testnet|2:--referral-profit:|3:--referral-profit:--deploy-testnet|3:--referral-profit:--primary|2:--manual-reinvest:|3:--manual-reinvest:--deploy-testnet|3:--manual-reinvest:--primary|2:--upline-rates:|3:--upline-rates:--deploy-testnet|3:--upline-rates:--primary|2:--account-reinvest:|3:--account-reinvest:--deploy-testnet|3:--account-reinvest:--primary|3:--account-reinvest:--primary-with-commerce|2:--portfolio:|3:--portfolio:--deploy-testnet|3:--portfolio:--primary|3:--portfolio:--primary-with-commerce|3:--portfolio:--primary-site-only|2:--plan-portfolio:|3:--plan-portfolio:--deploy-testnet|2:--server-activation:|3:--server-activation:--deploy-testnet|2:--server-policy:|3:--server-policy:--deploy-testnet|3:--server-policy:--resume-site)
       route_name=${2#--}-test
       deployment_proof=/var/lib/globaldroptrade/v3-${2#--}-testnet/deployment-proof.json
       if [[ ${3:-} != --deploy-testnet ]]; then

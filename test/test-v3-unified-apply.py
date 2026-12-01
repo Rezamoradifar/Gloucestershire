@@ -44,6 +44,11 @@ elif [[ -n ${PORTFOLIO_KIND:-} ]]; then
   route_name="$PORTFOLIO_KIND-test"
 fi
 node() {
+  if [[ $1 == --input-type=module && $2 == - ]]; then
+    [[ $GLOBAL_V3_SERVER_POLICY_RESUME_SITE == 1 ]] || return 98
+    echo "verify-installed-worker ${*:3}" >> "$TRACE"
+    return "${RESUME_WORKER_RESULT:-1}"
+  fi
   printf '%s\n' "${*:2}" >> "$TRACE"
   case "$2" in
     --install)
@@ -79,6 +84,10 @@ python3(){
  fi
  command python3 "$@"
 }
+verify_existing_server_policy_api() {
+  echo resume-api >> "$TRACE"
+  return "${RESUME_API_RESULT:-0}"
+}
 sleep() { :; }
 apply_release "$REVISION" "$TEST_PROOF" "${DEPLOY_OPTION:-}"
 """
@@ -111,6 +120,24 @@ class ApplyTestnet(unittest.TestCase):
         repeat, calls = self.apply()
         self.assertEqual(repeat.returncode, 0, repeat.stderr)
         self.assertEqual(calls, [f"--verify-existing {READ_RPC}", f"worker {REVISION}", publish])
+
+    def test_resumes_only_v10_frontend_after_verified_activated_api_and_existing_proof(self):
+        self.proof.write_bytes(PROOF)
+        for wallet_ready in (False, True):
+            with self.subTest(wallet_ready=wallet_ready):
+                result, calls = self.apply(PORTFOLIO_KIND='server-policy', DEPLOY_OPTION='--resume-site',
+                                           RESUME_WORKER_RESULT='0' if wallet_ready else '1')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("UNIFIED_TESTNET_ACTIVATION_DASHBOARD_AVAILABLE", result.stdout)
+                publish = f"scripts/install-v3-unified-test-site.sh --server-policy --install-prepared {REVISION} {self.proof} {DIGEST} {SIGN_RPC}"
+                if wallet_ready:
+                    publish += " --enable-testnet-wallets"
+                self.assertEqual(calls, [f"--verify-existing {READ_RPC} --server-policy", "resume-api",
+                                        f"verify-installed-worker {REVISION} {self.proof} {DIGEST}", publish])
+        failed, calls = self.apply(PORTFOLIO_KIND='server-policy', DEPLOY_OPTION='--resume-site',
+                                   RESUME_API_RESULT='12')
+        self.assertEqual(failed.returncode, 12, failed.stderr)
+        self.assertEqual(calls, [f"--verify-existing {READ_RPC} --server-policy", "resume-api"])
 
     def test_preview_then_retry_after_funding(self):
         first, calls = self.apply(WORKER_RESULT="42")
