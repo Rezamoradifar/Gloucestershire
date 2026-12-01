@@ -6,7 +6,7 @@ type Source={provider:'amazon'|'ebay';status:'live'|'not_configured'|'unavailabl
 const labels={live:'Connected',not_configured:'Connection pending',unavailable:'Temporarily unavailable',rate_limited:'Refresh limit reached'};
 const safeLink=(url:string,provider:string)=>{try{const u=new URL(url),host=provider==='amazon'?'amazon.com':'ebay.com';return u.protocol==='https:'&&!u.username&&!u.password&&(u.hostname===host||u.hostname.endsWith('.'+host));}catch{return false;}};
 function validSource(s:Source){return s&&['amazon','ebay'].includes(s.provider)&&Object.hasOwn(labels,s.status)&&Array.isArray(s.items)&&s.items.length<=8&&(s.updatedAt===null||Number.isFinite(parseZonedTimestamp(s.updatedAt)))&&s.items.every(p=>p&&p.provider===s.provider&&typeof p.title==='string'&&typeof p.id==='string'&&safeLink(p.url,p.provider)&&(p.price===null||(/^\d+(\.\d+)?$/.test(p.price.amount)&&/^[A-Z]{3}$/.test(p.price.currency)))&&(p.image===null||/^https:\/\//.test(p.image)));}
-export default function Marketplace(){
+export default function Marketplace({showLiveTrades=false}:{showLiveTrades?:boolean}){
  const [query,setQuery]=useState('wireless headphones'),[search,setSearch]=useState('wireless headphones'),[provider,setProvider]=useState('all'),[sort,setSort]=useState('relevance'),[version,setVersion]=useState(0);
  const [sources,setSources]=useState<Source[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState(false),[visible,setVisible]=useState(false),[foreground,setForeground]=useState(document.visibilityState==='visible');
  const section=useRef<HTMLElement>(null);
@@ -22,7 +22,13 @@ export default function Marketplace(){
  const products=sources.flatMap(s=>s.items);
  return <section ref={section} className="gdt-wrap gdt-section gdt-market" id="marketplace" aria-labelledby="market-title">
   <div className="gdt-section-top"><div className="gdt-eyebrow"><span/>THE MARKETPLACE EDIT</div><span className="gdt-market-region">US MARKET / USD</span></div>
-  <div className="gdt-split"><h2 id="market-title">Discover globally.<br/><em>Choose intelligently.</em></h2><p>Explore product listings from Amazon and eBay. Check the latest offer, then complete your purchase directly with the retailer.</p></div>
+  <div className="gdt-split"><h2 id="market-title">Discover globally.<br/><em>Choose intelligently.</em></h2>
+   <p>Explore product listings from Amazon and eBay. Check the latest offer, then complete your purchase directly with the retailer.
+    {showLiveTrades&&<span className="gdt-market-live-access"><a className="gdt-market-live-link" href="#transactions">
+     <Radio size={16} aria-hidden="true"/> Live buys &amp; sales <ArrowUpRight size={14} aria-hidden="true"/>
+    </a></span>}
+   </p>
+  </div>
   <form className="gdt-market-search" onSubmit={e=>{e.preventDefault();if(query.trim().length>=2){setSearch(query.trim());setVersion(v=>v+1);}}}>
    <label className="gdt-search-field"><Search size={20}/><span className="gdt-sr-only">Search products</span><input value={query} onChange={e=>setQuery(e.target.value)} minLength={2} maxLength={80} required placeholder="Search products, brands, inspiration…"/></label>
    <label className="gdt-market-sort"><span className="gdt-sr-only">Sort products</span><select value={sort} onChange={e=>setSort(e.target.value)}><option value="relevance">Best match</option><option value="price">Price: low to high</option></select></label>

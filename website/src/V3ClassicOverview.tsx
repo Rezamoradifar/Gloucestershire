@@ -1,6 +1,6 @@
 import {useState,type FormEvent,type ReactNode} from 'react';
 import {V3_HOURLY_TEST} from './v3-site-config';
-import {ArrowDownLeft,ArrowRight,ArrowUpRight,Coins,Layers,LockKeyhole,Wallet} from 'lucide-react';
+import {Activity,ArrowDownLeft,ArrowRight,ArrowUpRight,Coins,Layers,LockKeyhole,Wallet} from 'lucide-react';
 import DigitalValue from './DigitalValue';
 import {formatV3Amount as money,v3TierName} from './v3-format';
 import {v3PrepareUserClaims} from './v3-claim-balance';
@@ -15,12 +15,12 @@ type Props={
  referrer:string;onReferrer:(value:string)=>void;invalidInvite:boolean;
  selectedPosition:string;onPosition:(value:string)=>void;
  onDeposit:()=>void;onWithdraw:()=>void;onReinvest:()=>void;onAccountReinvest?:()=>void;onAccountWithdraw?:()=>void;
- onNetwork:()=>void;onConnect:()=>void;onWalletConnect:()=>void;
+ onNetwork:()=>void;onConnect:()=>void;onWalletConnect:()=>void;onMarket?:()=>void;
 };
 
 export default function V3ClassicOverview(props:Props){
  const {view,connected,busy,loading,connecting,readOnly=false,unifiedRelease,panelLayout,value,onValue,referrer,onReferrer,invalidInvite,
-  selectedPosition,onPosition,onDeposit,onWithdraw,onReinvest,onAccountReinvest,onAccountWithdraw,onNetwork,onConnect,onWalletConnect}=props;
+  selectedPosition,onPosition,onDeposit,onWithdraw,onReinvest,onAccountReinvest,onAccountWithdraw,onNetwork,onConnect,onWalletConnect,onMarket}=props;
  const [mode,setMode]=useState<Mode>('deposit');
  const claims=view?v3PrepareUserClaims(view.ledger):null;
  const ready=Boolean(view&&!view.paused&&!view.suspended&&!busy&&!loading&&!readOnly);
@@ -48,7 +48,9 @@ export default function V3ClassicOverview(props:Props){
  const cards=panelLayout?[credit,principal,cap]:[principal,credit,cap];
  return <section className="gv1-overview" aria-label="Account overview">
   <div className="gv1-section-head"><div><h2>Your assets</h2><p>Balances from your connected testnet account</p></div>
-   <span className="gv1-asset-pill"><span>₮</span> USDT</span></div>
+   {onMarket?<button className="gv3-market-shortcut" type="button" onClick={onMarket}>
+    <Activity size={16} aria-hidden="true"/> Live market
+   </button>:<span className="gv1-asset-pill"><span>₮</span> USDT</span>}</div>
   <div className="gv1-asset-grid">{cards.map(({id,label,value:cardValue,Icon,foot})=><article className="gv1-asset-card" key={id} data-asset={id}>
    <div className="gv1-card-top"><span>{label}</span><Icon size={19} aria-hidden="true"/></div>
    <strong>{panelLayout?<span className="gv3-asset-amount">{cardValue} <span>USDT</span></span>:<DigitalValue value={cardValue} unit="USDT"/>}</strong>

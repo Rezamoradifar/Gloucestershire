@@ -99,11 +99,8 @@
 .gv3-store-profit>span {display:block;color:var(--glass-muted);font-size:11px}
 .gv3-store-money strong[data-result=gain] {color:var(--glass-accent)}
 .gv3-store-money strong[data-result=loss] {color:var(--glass-sell)}
-:where(.gv3-store-items,.gv3-store-volumes) summary {width:fit-content;padding:6px 0;color:var(--glass-accent);font-size:12px;cursor:pointer}
+.gv3-store-items summary {width:fit-content;padding:6px 0;color:var(--glass-accent);font-size:12px;cursor:pointer}
 .gv3-store-items>div {padding:5px 0;font-size:13px}.gv3-store-items p {margin:5px 0;color:var(--glass-muted);font-size:11px}
-.gv3-store-volumes {margin-top:6px}
-.gv3-store-volumes p {margin:3px 0 6px;font-size:12px;line-height:1.5;color:var(--glass-muted)}
-.gv3-store-volumes>div {display:flex;flex-wrap:wrap;gap:4px 14px;padding:6px 0;font-size:12px;color:var(--glass-ink)}
 .gv3-trading-desk :is(button,select,summary):focus-visible {outline:2px solid var(--glass-accent);outline-offset:2px}
 @media(max-width:600px) {
   .gv3-store-meta {gap:4px 6px}.gv3-store-meta time {font-size:10px}
@@ -112,5 +109,101 @@
   .gv3-store-money:last-child {justify-items:end;text-align:right}
   .gv3-store-toolbar>small {font-size:10px}
   :is(.gv3-workspace.gv2-classic,.gdt-trades) .gv3-store-filters button {min-height:42px}
-  :where(.gv3-store-items,.gv3-store-volumes) summary {padding:11px 0}
+  .gv3-store-items summary {padding:11px 0}
 }
+
+:root .gv3-workspace.gv2-classic .gv3-market-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--glass-line);
+  border-radius: 10px;
+  color: var(--glass-accent);
+  background: var(--glass-inset);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+:root .gv3-workspace.gv2-classic .gv3-market-shortcut:hover {
+  background: var(--glass-tab);
+}
+
+.gv3-market-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+  color: var(--glass-ink);
+}
+
+.gv3-market-results > :is(header, p, .gv3-market-result-empty) { grid-column: 1 / -1; }
+.gv3-market-results h4 { margin: 0; color: var(--glass-ink); font-size: 16px; }
+.gv3-market-results p {
+  margin: 3px 0 0;
+  color: var(--glass-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.gv3-market-results .gv3-market-coverage { color: var(--glass-warm); }
+.gv3-market-result-empty,
+.gv3-market-currency {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--glass-line);
+  border-radius: 13px;
+  background: var(--glass-inset);
+}
+
+.gv3-market-result-empty strong { font-size: 14px; }
+.gv3-market-result-empty strong span { margin-inline-start: 5px; color: var(--glass-muted); }
+.gv3-market-profit {
+  display: grid;
+  gap: 3px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--glass-tab);
+}
+
+.gv3-market-profit-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.gv3-market-profit-label b {
+  flex: none;
+  color: var(--glass-muted);
+  font-size: 10px;
+  letter-spacing: .05em;
+}
+
+.gv3-market-profit > strong {
+  font-size: clamp(20px, 3.2vw, 29px);
+  line-height: 1.2;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+
+.gv3-market-profit > strong[data-result='gain'] { color: var(--glass-accent); }
+.gv3-market-profit > strong[data-result='loss'] { color: var(--glass-sell); }
+.gv3-market-profit > strong[data-result='pending'] { color: var(--glass-muted); }
+.gv3-market-profit > small { color: var(--glass-muted); font-size: 11px; line-height: 1.45; }
+.gv3-market-volume { display: grid; gap: 3px; margin: 8px 0 0; }
+.gv3-market-volume > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 4px;
+  border-bottom: 1px solid var(--glass-line);
+  font-size: 12px;
+}
+
+.gv3-market-volume dt { color: var(--glass-muted); }
+.gv3-market-volume dd { margin: 0; font-weight: 650; text-align: right; overflow-wrap: anywhere; min-width: 0; }

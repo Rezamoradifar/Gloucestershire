@@ -5,7 +5,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
 import {ZeroAddress,getAddress,formatUnits} from 'ethers';
 import {ArrowUpRight,Bell,Inbox,LifeBuoy,CheckCircle2,ChevronRight,Clock3,Coins,ExternalLink,Globe2,History,Home,
- Layers,Menu,RefreshCw,Settings2,ShieldAlert,ShieldCheck,UserRound,Users,Wallet,X} from 'lucide-react';
+ Layers,Menu,RefreshCw,Settings2,ShieldAlert,ShieldCheck,ShoppingBag,UserRound,Users,Wallet,X} from 'lucide-react';
 import {wallets,getWalletProvider,walletConnectionError,switchWalletNetwork,type WalletKind} from './wallet';
 import {readWalletSelection} from './wallet-read';
 import {V3_EXPLORER,readV3Snapshot,v3ReleaseConfig,type V3Snapshot,type V3Withdrawal} from './v3-chain';
@@ -52,6 +52,7 @@ import V3WithdrawalHistory from './V3WithdrawalHistory';
 import {linkedMemberTab} from './site-route';
 import ThemeSwitch from './ThemeSwitch';
 import V3TradingDesk from './V3TradingDesk';
+import V3PortfolioOverview from './V3PortfolioOverview';
 import V3WalletControl from './V3WalletControl';
 import WalletPicker from './WalletPicker';
 import DigitalValue from './DigitalValue';
@@ -79,12 +80,13 @@ import './v3-support.css';
 import './v3-panel-layout.css';
 import './v3-panel-secondary.css';
 
-type Tab='overview'|'positions'|'team'|'history'|'profile'|'withdrawals'|'tickets'|'announcements'|'notifications'|'admin-notifications'|'admin-tickets'|'admin-announcements'|'admin';
+type Tab='overview'|'positions'|'team'|'history'|'profile'|'market'|'withdrawals'|'tickets'|'announcements'|'notifications'|'admin-notifications'|'admin-tickets'|'admin-announcements'|'admin';
 type AdminSection='settlements'|'members'|'tickets'|'announcements';
 const menus=[
  {id:'overview' as Tab,label:'Overview',Icon:Home},
  {id:'positions' as Tab,label:'My positions',Icon:Layers},
  {id:'team' as Tab,label:'Referral network',Icon:Users},
+ {id:'market' as Tab,label:'Market activity',Icon:ShoppingBag},
  {id:'withdrawals' as Tab,label:'Withdrawal requests',Icon:Coins},
  {id:'history' as Tab,label:'History',Icon:History},
  {id:'profile' as Tab,label:'Profile',Icon:UserRound},
@@ -152,7 +154,10 @@ export default function V3Dashboard(){
  const staffTab=tab==='admin-tickets'||tab==='admin-announcements';
  const adminAlerts=staffTab||tab==='admin-notifications'||Boolean(view?.canManage);
  const communityTab=staffTab||tab==='tickets'||tab==='announcements'||alertsTab;
- const independentTab=Boolean(config?.unified?.portfolio&&(communityTab||tab==='history'));
+ const marketTab=tab==='market';
+ const marketHeading=useRef<HTMLHeadingElement>(null);
+ const independentTab=marketTab||Boolean(config?.unified?.portfolio&&(communityTab||tab==='history'));
+ useEffect(()=>{if(marketTab)marketHeading.current?.focus({preventScroll:true});},[marketTab]);
  const supportKey=[walletSession.version,config?.address,tab].join('/');
  useEffect(()=>{setAdminSection('settlements');},[walletSession.version,config?.address]);
  const reviewScope:V3ReviewScope|null=wallet&&chain===97&&config?{chainId:97,contract:config.address,wallet}:null;
@@ -755,21 +760,22 @@ export default function V3Dashboard(){
      <V3WalletControl address={wallet} busy={connecting||busy} onConnect={openWalletPicker} onDisconnect={()=>void disconnect()}/></div>
    </header>
    <main className="gv2-wrap">
-    <div className="gv2-heading"><div><span className="gv2-page-label">{V3_HOURLY_TEST&&!panelLayout?'ONE-HOUR BNB TESTNET CONTRACT':'BNB TESTNET'}</span>
-     <h1>{tab==='overview'?'Account overview':activeTabLabel}</h1>
-     <p>Test tokens only. No monetary value.</p>
-     {unifiedReadOnly&&<p role="status"><strong>Read-only preview.</strong> Wallet transactions are disabled.</p>}
-    </div>{wallet&&config&&!communityTab&&(!panelLayout||tab!=='history')&&
+    <div className="gv2-heading"><div><span className="gv2-page-label">{marketTab?'STORES & EXCHANGES':V3_HOURLY_TEST&&!panelLayout?'ONE-HOUR BNB TESTNET CONTRACT':'BNB TESTNET'}</span>
+     <h1 ref={marketHeading} tabIndex={marketTab?-1:undefined}>{tab==='overview'?'Account overview':activeTabLabel}</h1>
+     <p>{marketTab?'Follow store purchases, sales and reconciled profit.':'Test tokens only. No monetary value.'}</p>
+     {unifiedReadOnly&&!marketTab&&<p role="status"><strong>Read-only preview.</strong> Wallet transactions are disabled.</p>}
+    </div>{wallet&&config&&!marketTab&&!communityTab&&(!panelLayout||tab!=='history')&&
      <button type="button" aria-label="Refresh account" onClick={()=>void refresh()} disabled={loading||busy}>
       <RefreshCw size={17} aria-hidden="true"/> <span>Refresh</span>
      </button>}</div>
-    {!config&&<section className="gv2-panel gv3-not-ready" role="status"><ShieldAlert size={26}/>
+    {marketTab&&<V3TradingDesk/>}
+    {!config&&!marketTab&&<section className="gv2-panel gv3-not-ready" role="status"><ShieldAlert size={26}/>
      <h2>V3 integration is prepared, but activation is locked</h2>
      <p>The testnet contract must be deployed and independently verified before this dashboard can show account data.</p>
      <a href="#">Return to Global landing <ArrowUpRight size={16}/></a>
     </section>}
     {!config&&tab==='overview'&&<V3TradingDesk/>}
-    {config&&<>
+    {config&&!marketTab&&<>
     {tab==='admin'&&view&&!operatorAccess&&<p className="gv3-notice" role="status">This wallet has no manager or funding role for this contract.</p>}
     {error&&<p ref={actionError} className="gv2-error" role="alert">{error}</p>}
     {readError&&!independentTab&&<p className="gv2-error" role="alert">{readError}</p>}
@@ -799,7 +805,7 @@ export default function V3Dashboard(){
      selectedPosition={selectedPosition} onPosition={setSelectedPosition}
      onDeposit={()=>void deposit()} onWithdraw={()=>{setRequestKind('profit');navigate('withdrawals',value);}} onReinvest={reinvest} onAccountWithdraw={singleCapital?()=>{setRequestKind('profit');navigate('withdrawals');}:undefined} onAccountReinvest={config?.unified?.accountReinvest?()=>navigate('positions','','reinvest'):undefined}
      onNetwork={()=>navigate('team')} onConnect={openWalletPicker} onWalletConnect={()=>void connect('walletconnect')}
-     panelLayout={panelLayout} timing={panelLayout?portfolioTiming:null}
+     panelLayout={panelLayout} timing={panelLayout?portfolioTiming:null} onMarket={panelLayout?()=>navigate('market'):undefined}
      claimsAndMetrics={view&&view.wallet.toLowerCase()===wallet.toLowerCase()&&<>
       <V3ClaimsReadout key={config.address.toLowerCase()+':'+view.wallet.toLowerCase()} showRequestLimit={!view.portfolio}
        verifiedLedger={view.ledger} manualReinvest={view.manualReinvest}/>
@@ -813,7 +819,7 @@ export default function V3Dashboard(){
      {config.unified?.portfolio&&wallet&&chain===97&&<V3LiveDeposits key={selectionScope+':'+wallet}
       wallet={wallet} config={config} onHistory={()=>navigate('history')}/>}
      {!panelLayout&&portfolioTiming}
-     <V3TradingDesk view={view}/>
+     {panelLayout?(view&&<V3PortfolioOverview view={view}/>):<V3TradingDesk view={view}/>}
     </V3ClassicOverview>}
     {tab==='overview'&&panelLayout&&memberServices}
     {wallet&&tab==='history'&&(config.unified?.portfolio||view)&&<div className="gv2-content">
@@ -939,7 +945,7 @@ export default function V3Dashboard(){
     </div>}
     {tab==='profile'&&<V3SeparateTestAccounts config={config}/>}
     </>}
-    <footer className="gv2-foot">GLOBAL DROP TRADE · V3 ISOLATED TESTNET · No real deposits or guaranteed yield</footer>
+    <footer className="gv2-foot">GLOBAL DROP TRADE · {marketTab?'COMMERCIAL ACTIVITY':'V3 ISOLATED TESTNET · No real deposits or guaranteed yield'}</footer>
    </main>
   </div>
   <nav className="gv2-mobile-bottom" aria-label="V3 five-tab mobile navigation" inert={panelLayout&&menuOpen}>

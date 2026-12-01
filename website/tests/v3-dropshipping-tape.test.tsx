@@ -52,9 +52,9 @@ describe('live dropshipping trades',()=>{
  });
  it('labels refunded sales, keeps original gross volume and displays reconciled profit after refunds',()=>{
   const partial=render(null,feed({refundStatus:'partial',profit:{net:'-5',netSales:'60',costs:'65'}}));
-  for(const label of ['Partially refunded','Original order total','Gross sales 89.95','Net sales 60 EUR','Matched costs 65 EUR','Margin −8.33%'])expect(partial).toContain(label);
+  for(const label of ['Partially refunded','Original order total','<dt>Gross sales</dt><dd>89.95 EUR</dd>','Net sales 60 EUR','Matched costs 65 EUR','Margin −8.33%'])expect(partial).toContain(label);
   const full=render(null,feed({refundStatus:'full',profit:{net:'-5',netSales:'0',costs:'5'}}));
-  for(const label of ['Fully refunded','Original order total','Net sales 0 EUR','Gross sales 89.95','Reconciled profit -5 EUR','Margin —','Margin is undefined on zero net sales.'])expect(full).toContain(label);
+  for(const label of ['Fully refunded','Original order total','Net sales 0 EUR','<dt>Gross sales</dt><dd>89.95 EUR</dd>','data-result="loss">-5 EUR','Margin —','Margin is undefined on zero net sales.'])expect(full).toContain(label);
   expect(full).not.toContain('Margin 0%');
   const undisclosed=render(null,feed({refundStatus:'full'}));
   expect(undisclosed).toContain('Fully refunded');expect(undisclosed).toContain('Unverified');
@@ -66,6 +66,22 @@ describe('live dropshipping trades',()=>{
   expect(withheld).toContain('Unverified');expect(withheld).not.toContain('Margin 0%');
   expect(even).toContain('Margin 0%');
   expect(render(null,feed({profit:{net:'-1',netSales:'0',costs:'1'}}))).toContain('Margin —');
+ });
+ it('shows profit for matched sales only, with visible coverage and separate currencies',()=>{
+  const sales=readAccountFeed({source:'ebay',status:'partial',updatedAt:new Date(now).toISOString(),rows:[
+   {...row,id:'c'.repeat(24),profit:{net:'19.95',netSales:'89.95',costs:'70'}},
+   {...row,id:'d'.repeat(24),amount:'45'}
+  ]},'ebay',now);
+  const html=render(purchase,sales);
+  const profitCard=html.slice(html.indexOf('EUR trade results'),html.indexOf('USD trade results'));
+  expect(profitCard).toContain('data-result="gain">+19.95 EUR');
+  expect(profitCard).toContain('1/2 sales matched');
+  expect(profitCard).toContain('Some loaded sales are unmatched');
+  expect(profitCard).toContain('<dt>Gross sales</dt><dd>134.95 EUR</dd>');
+  expect(profitCard).toContain('<dt>Margin on matched sales</dt><dd>22.18%</dd>');
+  expect(html).toContain('The sales feed has partial history.');
+  expect(html).toMatch(/USD trade results[\s\S]+data-result="pending">—[\s\S]+<dt>Purchase charges<\/dt><dd>20.08 USD<\/dd>/);
+  expect(html.indexOf('Market profit and volume')).toBeLessThan(html.indexOf('Filter dropshipping trades'));
  });
  it('keeps available records and exposes per-provider coverage without inventing rows',()=>{
   const notConfigured:Feed={source:'amazon',status:'not_configured',updatedAt:null,rows:[]};

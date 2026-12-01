@@ -57,12 +57,12 @@ function TradeRecord({row}:{row:StoreRecord}) {
   </li>;
 }
 
-function VolumeSummary({rows}:{rows:StoreRecord[]}) {
-  const currencies=new Map<string,{buy:bigint;sell:bigint;net:bigint;netSales:bigint;covered:number;sales:number}>();
+function MarketResults({rows,salesFeed}:{rows:StoreRecord[];salesFeed:Feed|null}) {
+  const currencies=new Map<string,{buy:bigint;sell:bigint;net:bigint;netSales:bigint;covered:number;purchases:number;sales:number}>();
   for(const row of rows) {
-    const totals=currencies.get(row.unit)??{buy:0n,sell:0n,net:0n,netSales:0n,covered:0,sales:0};
+    const totals=currencies.get(row.unit)??{buy:0n,sell:0n,net:0n,netSales:0n,covered:0,purchases:0,sales:0};
     totals[row.side]+=parseUnits(row.amount,18);
-    if(row.side==='sell')totals.sales++;
+    if(row.side==='sell')totals.sales++;else totals.purchases++;
     if(row.profit){
       totals.net+=parseUnits(row.profit.net,18);
       totals.netSales+=parseUnits(row.profit.netSales,18);
@@ -70,15 +70,37 @@ function VolumeSummary({rows}:{rows:StoreRecord[]}) {
     }
     currencies.set(row.unit,totals);
   }
-  return <details className="gv3-store-volumes"><summary>Volume and profit for the latest records</summary>
-    <p>Based on all {rows.length} loaded {rows.length===1?'record':'records'}, grouped by currency. Gross sales include refunded amounts.</p>
-    {[...currencies].map(([currency,t])=><div key={currency}><strong>{currency}</strong>
-      <span>Buy {formatTradeAmount(formatUnits(t.buy,18))} · {formatShare(t.buy,t.buy+t.sell)}</span>
-      <span>Gross sales {formatTradeAmount(formatUnits(t.sell,18))} · {formatShare(t.sell,t.buy+t.sell)}</span>
-      {t.sales>0&&<span>Reconciled profit {t.covered?formatTradeAmount(formatUnits(t.net,18))+' '+currency:'—'}
-        {t.covered>0&&' · Margin '+formatShare(t.net,t.netSales)} · {t.covered}/{t.sales} sales</span>}
-    </div>)}
-  </details>;
+  const amount=(value:bigint)=>formatTradeAmount(formatUnits(value,18));
+  return <section className="gv3-market-results" aria-label="Market profit and volume">
+    <header><h4>Volume and profit for the latest records</h4>
+      {rows.length>0&&<p>Based on all {rows.length} loaded {rows.length===1?'record':'records'}, grouped by currency.</p>}</header>
+    {salesFeed?.snapshotStatus&&salesFeed.updatedAt&&<p className="gv3-market-coverage">Last sales snapshot · {formatUtcTime(salesFeed.updatedAt)}</p>}
+    {(salesFeed?.status==='partial'||salesFeed?.snapshotStatus==='partial')&&
+      <p className="gv3-market-coverage">The sales feed has partial history.</p>}
+    {currencies.size===0&&<div className="gv3-market-result-empty"><strong>Reconciled net profit <span>—</span></strong>
+      <p>Profit appears after the seller’s order is matched to supplier costs, fees and refunds.</p></div>}
+    {[...currencies].sort(([a],[b])=>a.localeCompare(b)).map(([currency,total])=>{
+      const {buy,sell,net,netSales,covered,purchases,sales}=total;
+      const outcome=net>0n?'gain':net<0n?'loss':'flat';
+      const basis=covered===0?(sales?'Awaiting matched costs and fees':'No sales in loaded records'):
+        covered===sales?'All loaded sales matched':'Some loaded sales are unmatched';
+      return <article className="gv3-market-currency" key={currency} aria-label={currency+' trade results'}>
+        <div className="gv3-market-profit">
+          <div className="gv3-market-profit-label"><span>Reconciled net profit</span><b>{currency}</b></div>
+          <strong data-result={covered?outcome:'pending'}>{covered?`${net>0n?'+':''}${amount(net)} ${currency}`:'—'}</strong>
+          {sales>0&&<small>{covered>0&&(outcome==='gain'?'Profit · ':outcome==='loss'?'Loss · ':'Break-even · ')}{covered}/{sales} sales matched</small>}
+          <small>{basis}</small>
+        </div>
+        <dl className="gv3-market-volume">
+          <div><dt>Purchase charges</dt><dd>{purchases?amount(buy)+' '+currency:'—'}</dd></div>
+          <div><dt>Gross sales</dt><dd>{sales?amount(sell)+' '+currency:'—'}</dd></div>
+          <div><dt>Margin on matched sales</dt><dd>{covered?formatShare(net,netSales):'—'}</dd></div>
+        </dl>
+        {covered>0&&<p>Matched net sales {amount(netSales)} {currency} less matched costs {amount(netSales-net)} {currency}.</p>}
+      </article>;
+    })}
+    {currencies.size>0&&<p className="gv3-market-volume-note">Gross sales include refunded amounts. Purchase charges are shown separately.</p>}
+  </section>;
 }
 
 function emptyText(feeds:(Feed|null)[]) {
@@ -100,7 +122,7 @@ export function DropshippingRecords({amazon,ebay,pending,onRefresh}:Props) {
   const filtered=rows.filter(row=>filter==='all'||row.side===filter);
   const feeds=filter==='all'?[amazon,ebay]:[filter==='buy'?amazon:ebay];
   return <div className="gv3-store-tape">
-    <div className="gv3-tape-summary"><div><h3>Product trades</h3><p className="gv3-tape-description">Latest purchases and sales in the past seven days, up to 20 per store.</p></div>
+    <div className="gv3-tape-summary"><div><h3>Product trades</h3><p className="gv3-tape-description">Latest purchases and sales in the past seven days, up to 20 per store. Refreshes automatically while the page is open.</p></div>
       <button type="button" className="gv3-tape-refresh" disabled={pending} onClick={onRefresh} aria-label="Refresh dropshipping trades"><RefreshCw size={16}/></button>
     </div>
     <div className="gv3-store-sources" role="status">{sources.map(([store,feed])=>
@@ -110,6 +132,7 @@ export function DropshippingRecords({amazon,ebay,pending,onRefresh}:Props) {
           {feed.snapshotStatus==='partial'?'Last partial snapshot ':feed.snapshotStatus?'Last confirmed ':'Checked '}{formatUtcTime(feed.updatedAt)}
         </time>}
       </div>)}</div>
+    <MarketResults rows={rows} salesFeed={ebay}/>
     <div className="gv3-store-toolbar">
       <div className="gv3-store-filters" role="group" aria-label="Filter dropshipping trades">
         {([['all','All'],['buy','Buys'],['sell','Sales']] as const).map(([id,label])=>
@@ -122,7 +145,6 @@ export function DropshippingRecords({amazon,ebay,pending,onRefresh}:Props) {
     </ol>:<div className="gv3-tape-empty"><CirclePause size={18} aria-hidden="true"/><span>{emptyText(feeds)}</span></div>}
     {filtered.length>6&&<div className="gv3-tape-foot"><button type="button" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
       {expanded?'Show fewer':'Show all '+filtered.length} <ChevronDown size={14}/></button></div>}
-    {rows.length>0&&<VolumeSummary rows={rows}/>}
   </div>;
 }
 
