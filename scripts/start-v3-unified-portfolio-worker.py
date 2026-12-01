@@ -79,11 +79,16 @@ def start(unit, gas_status):
                 and state["ActiveState"] == "inactive" and (code == 0 or code == gas_status == 42)):
             return 0
         report_failure(service, state, since)
-        if attempt or (state["Result"], state["ExecMainCode"], code) != ("exit-code", "1", 75):
+        if attempt or (state["Result"], state["ExecMainCode"]) != ("exit-code", "1"):
             return 1
-        # Exit 75 is exclusive to exhausted RPC verification before any signature.
-        # With an active schedule, observe its next run without starting another job.
-        print("UNIFIED_WORKER_RETRYING_READ_ONLY_PREFLIGHT", flush=True)
+        if code == 75:
+            print("UNIFIED_WORKER_RETRYING_READ_ONLY_PREFLIGHT", flush=True)
+        elif code == 76 and scheduled:
+            # The journal may already contain a signed transaction. Observe the
+            # next normal timer run, without launching a second service start.
+            print("UNIFIED_WORKER_WAITING_FOR_SCHEDULED_RPC_RECOVERY", flush=True)
+        else:
+            return 1
         if scheduled:
             after_start = int(state["ExecMainStartTimestampMonotonic"])
         else:

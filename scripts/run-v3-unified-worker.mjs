@@ -4,12 +4,12 @@ import {createHash, randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {Wallet, getAddress, parseEther} from 'ethers';
 import {verifyUnifiedRelease} from './verify-v3-unified-release.mjs';
-import {createUnifiedRpcProvider, transportReason, withUnifiedReadRpc} from './v3-unified-verification-rpc.mjs';
+import {WorkerRpcProvider, transportReason, withUnifiedReadRpc} from './v3-unified-verification-rpc.mjs';
 import {recheckUnifiedBlock,validateUnifiedProof} from './verify-v3-unified-deployment.mjs';
 import {UNIFIED_DEPLOYER,unifiedProfileForFlag} from './v3-unified-release-pins.mjs';
 import {isV3SystemdCredential} from './global-v3-auto-compound-keeper.mjs';
 import {checkpointIdentity,readCheckpoint} from './checkpoint-v3-unified-idle-scan.mjs';
-import {openUnifiedJournal} from './v3-unified-keeper-journal.mjs';
+import {ensurePrivateJournalDirectory, openUnifiedJournal} from './v3-unified-keeper-journal.mjs';
 import {runUnifiedKeeperCycle} from './run-v3-unified-keeper-cycle.mjs';
 import {runUnifiedNetworkVolume, reconcileUnifiedNetworkVolume} from './process-v3-unified-network-volume.mjs';
 
@@ -77,16 +77,37 @@ async function checkOperator(provider, proof, operator, profile) {
   return {balance, block:block.number};
 }
 
+function rpcCooldownUntil(file) {
+  try {
+    const until = Number(readPrivate(file, 64).trim());
+    if (!Number.isSafeInteger(until) || until < 0) throw Error('UNIFIED_WORKER_INVALID_RPC_COOLDOWN');
+    return until;
+  } catch (error) {
+    if (error.code === 'ENOENT') return 0;
+    throw error;
+  }
+}
+
 // Once an RPC is selected, a failed write is recovered from its journal on the next timer tick.
 export async function selectWorkerProvider(command, proof, operator, profile, {
-  readOnly = withUnifiedReadRpc, createProvider = createUnifiedRpcProvider, verifyOperator = checkOperator
+  readOnly = withUnifiedReadRpc, createProvider = (url, timeout, onThrottle) => new WorkerRpcProvider(url, timeout, onThrottle),
+  verifyOperator = checkOperator, stateDirectory
 } = {}) {
   const verify = provider => verifyOperator(provider, proof, operator, profile);
   if (command === '--check') return readOnly(endpoints[0], 'worker-check', verify);
   if (command !== '--tick') throw Error('UNIFIED_WORKER_INVALID_ARGUMENTS');
+  if (stateDirectory) ensurePrivateJournalDirectory(stateDirectory);
   let lastTransport;
   for (const url of endpoints) {
-    const provider = createProvider(url, 12000);
+    const file = stateDirectory && path.join(stateDirectory, 'rpc-cooldown-' + new URL(url).hostname);
+    if (file && rpcCooldownUntil(file) > Date.now()) {
+      lastTransport = 'HTTP_429';
+      continue;
+    }
+    const provider = createProvider(url, 12000, file ? wait => {
+      const until = Math.min(Number.MAX_SAFE_INTEGER, Date.now() + wait);
+      if (until > rpcCooldownUntil(file)) atomicFile(file, String(until) + '\n');
+    } : undefined);
     try {
       const check = await verify(provider);
       return {provider, ...check};
@@ -175,7 +196,8 @@ async function main() {
   const signer = new Wallet(readPrivate(command === '--tick' ? path.join(creds,'keeper-key') : keyPath,128,command === '--tick' ? 'keeper-key' : undefined).trim());
   const raw = readPrivate(command === '--tick' ? path.join(creds,'deployment-proof') : proofPath,65536,command === '--tick' ? 'deployment-proof' : undefined);
   const proof = JSON.parse(raw);
-  const {provider, balance, block} = await selectWorkerProvider(command, proof, signer.address, profile);
+  const {provider, balance, block} = await selectWorkerProvider(command, proof, signer.address, profile,
+    {stateDirectory:process.env.STATE_DIRECTORY});
   try {
     if (command === '--check') {
       const ready = {sourceSha:sha, proofSha256:createHash('sha256').update(raw).digest('hex'),
@@ -194,11 +216,19 @@ async function main() {
   } finally { provider?.destroy(); }
 }
 
+// A throttle during a tick may follow a broadcast. Only the normal timer and
+// its existing transaction journal may recover that case.
+export function workerExitCode(error, command) {
+  if (error?.code === 'UNIFIED_WORKER_PREFLIGHT_RPC_UNAVAILABLE') return 75;
+  const reason = transportReason(error);
+  return command === '--tick' && (reason === 'HTTP_429' || reason === 'RPC_RATE_LIMIT') ? 76 : 1;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href)
   main().catch(error => {
     const message = String(error?.message ?? '');
     const transport = transportReason(error);
     const fallback = transport?.replaceAll('+', '_') ?? (typeof error?.code === 'string' && /^[A-Z_0-9]{1,75}$/.test(error.code) ? error.code : 'FAILED');
     console.error(/^[A-Z][A-Z_0-9]{3,100}$/.test(message) ? message : 'UNIFIED_WORKER_' + fallback);
-    process.exitCode = error?.code === 'UNIFIED_WORKER_PREFLIGHT_RPC_UNAVAILABLE' ? 75 : 1;
+    process.exitCode = workerExitCode(error, process.argv[2]);
   });

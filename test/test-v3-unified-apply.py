@@ -514,6 +514,18 @@ class PortfolioWorkerStart(unittest.TestCase):
             self.assertNotIn("api_key", log)
             self.assertNotIn("RETRYING", log)
 
+    def test_runtime_throttle_observes_normal_recovery_without_launching_another_job(self):
+        limited = self.state(20, 25, code=76, result="exit-code", active="failed")
+        status, starts, log = self.run_case([self.state(1, 2), limited, limited, self.state(30, 40)],
+                                            journal="UNIFIED_WORKER_HTTP_429")
+        self.assertEqual((status, starts), (0, 0))
+        self.assertIn("WAITING_FOR_SCHEDULED_RPC_RECOVERY", log)
+        again = self.state(30, 40, code=76, result="exit-code", active="failed")
+        status, starts, _ = self.run_case([self.state(1, 2), limited, again])
+        self.assertEqual((status, starts), (1, 0))
+        status, starts, _ = self.run_case([limited], active=False, starts=[1])
+        self.assertEqual((status, starts), (1, 1))
+
     def test_low_gas_requires_the_matching_installation_precheck(self):
         waiting = self.state(30, 40, code=42)
         for gas, expected in [(0, 1), (42, 0)]:
@@ -522,17 +534,27 @@ class PortfolioWorkerStart(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted" and
                          Path("/run/systemd/system").is_dir(), "requires a disposable systemd runner")
-    def test_real_oneshot_timer_reports_a_fresh_success(self):
+    def test_real_oneshot_timer_recovers_from_a_throttle_before_reporting_a_fresh_success(self):
         unit = "global-qa-" + uuid4().hex
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        recovered = Path(temp.name) / "recovered"
+        worker = Path(temp.name) / "worker.sh"
+        worker.write_text('if test -f "$1"; then exit 0; fi\necho UNIFIED_WORKER_HTTP_429\nexit 76\n')
         subprocess.run(["sudo", "-n", "systemd-run", "--quiet", "--unit=" + unit,
                         "--on-active=2s", "--on-unit-inactive=4s", "--timer-property=AccuracySec=100ms",
-                        "--property=Type=oneshot", "/usr/bin/true"], check=True)
+                        "--property=Type=oneshot", "/bin/sh", str(worker), str(recovered)], check=True)
         try:
-            result = subprocess.run([sys.executable, "-c",
-                'import runpy, sys; sys.exit(runpy.run_path(sys.argv[1])["start"](sys.argv[2], 0))',
-                str(self.helper_path), unit], capture_output=True, text=True, timeout=25)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("UNIFIED_WORKER_WAITING_FOR_FRESH_TIMER_RUN", result.stdout)
+            with subprocess.Popen(["timeout", "30s", sys.executable, "-c",
+                    'import runpy, sys; sys.exit(runpy.run_path(sys.argv[1])["start"](sys.argv[2], 0))',
+                    str(self.helper_path), unit], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
+                output = []
+                for line in proc.stdout:
+                    output.append(line)
+                    if "UNIFIED_WORKER_WAITING_FOR_SCHEDULED_RPC_RECOVERY" in line:
+                        recovered.touch()
+                self.assertEqual(proc.wait(), 0, "".join(output))
+                self.assertTrue(recovered.is_file(), "".join(output))
         finally:
             subprocess.run(["sudo", "-n", "systemctl", "stop", unit + ".timer", unit + ".service"], check=False)
 
