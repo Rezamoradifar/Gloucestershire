@@ -87,7 +87,11 @@ case "$url" in
  */api/v3/community/*/activity/status*)
    part="${{url#*/api/v3/community/}}"; vault="${{part%%/*}}"; wallet="${{url##*wallet=}}"
    if [[ -f "{root}/wrong-activity" ]]; then wallet="$vault"; fi
-   printf '{{"chainId":97,"version":1,"vault":"%s","wallet":"%s","active":false,"activatedAt":null,"activeUntil":null,"checkedAt":1700000000}}' "$vault" "$wallet" ;;
+   if [[ -f "{root}/activity-http-error" ]]; then
+    printf '{{"error":"private-service-detail"}}\\n500'
+   else
+    printf '{{"chainId":97,"version":1,"vault":"%s","wallet":"%s","active":false,"activatedAt":null,"activeUntil":null,"checkedAt":1700000000}}\\n200' "$vault" "$wallet"
+   fi ;;
  */api/v3/community/*)
    part="${{url#*/api/v3/community/}}"; vault="${{part%%/*}}"
    if [[ -f "{root}/wrong-support" ]]; then echo missing; echo 404
@@ -117,6 +121,7 @@ elif 'anchor' in params:
         if Path('{root}/wrong-log-page').exists():
             value['range']['to'] = 58
 print(json.dumps(value))
+print(200, end='')
 PY
    ;;
  */api/health) printf '{{"status":"ok"}}' > "$target" ;;
@@ -276,6 +281,13 @@ esac''',
     assert 'COMMERCE_PREVIOUS_API_RESTORED' in wrong_source.stdout
     (root / 'wrong-seller').unlink()
     dropin.unlink()
+    (root/'activity-http-error').touch()
+    activity_error = run('--install')
+    assert activity_error.returncode != 0 and current.resolve() == previous, activity_error.stdout
+    assert 'V3_HISTORY_PROBE_HTTP_FAILED step=activity-status status=500' in activity_error.stderr
+    assert 'private-service-detail' not in activity_error.stderr + activity_error.stdout
+    (root/'activity-http-error').unlink()
+
     (root/'wrong-history').touch()
     wrong_history=run('--install')
     assert wrong_history.returncode != 0 and current.resolve() == previous, wrong_history.stdout

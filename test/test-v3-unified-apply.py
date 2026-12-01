@@ -506,7 +506,7 @@ class WorkerGasInstallation(unittest.TestCase):
         source = source.replace("/etc/globaldroptrade", str(config))
         source = source.replace("/etc/systemd/system", str(self.units))
         source = source.replace("/opt/globaldroptrade-node/node-v22.23.3-linux-$arch/bin", str(self.tools))
-        for label in ["unified", "single-capital", "daily-capital", "portfolio"]:
+        for label in ["unified", "single-capital", "daily-capital", "portfolio", "server-policy"]:
             release_root = self.root / (label + "-worker")
             release = release_root / REVISION
             release.mkdir(parents=True)
@@ -626,6 +626,13 @@ exec /usr/bin/python3 "$@"''')
             result = self.invoke(status, *profile)
             self.assertEqual(result.returncode, status, result.stderr)
             self.assertEqual(list(self.units.iterdir()), [])
+
+    def test_server_policy_storage_is_ready_before_installing_the_worker(self):
+        result = self.invoke(1, "--server-policy")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        calls = (self.root / "calls").read_text().splitlines()
+        self.assertEqual([call.split(" ")[1] for call in calls], ["--prepare-storage", "--init-key", "--check"])
+        self.assertEqual(list(self.units.iterdir()), [])
 
 
 class PortfolioWorkerStart(unittest.TestCase):

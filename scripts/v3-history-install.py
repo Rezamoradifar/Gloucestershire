@@ -88,11 +88,28 @@ def check_route(profiles, endpoint, required='optional'):
         if len(profiles) != 1:
             raise ValueError('V3_HISTORY_REQUIRED_PROOF_MISSING')
 
-    def read(route, proof, **params):
+    def read_json(url, step, timeout):
+        try:
+            response = subprocess.check_output(['curl', '-sS', '--noproxy', '*', '--max-time', str(timeout),
+                                                *transport, '-w', '\n%{http_code}', url])
+        except subprocess.CalledProcessError as exc:
+            raise ValueError(f'V3_HISTORY_PROBE_TRANSPORT_FAILED step={step} curl={exc.returncode}') from None
+        body, _, code = response.rpartition(b'\n')
+        if not re.fullmatch(rb'[1-5][0-9]{2}', code):
+            raise ValueError(f'V3_HISTORY_PROBE_RESPONSE_INVALID step={step}')
+        if code != b'200':
+            raise ValueError(f'V3_HISTORY_PROBE_HTTP_FAILED step={step} status={code.decode()}')
+        try:
+            data = json.loads(body)
+        except ValueError:
+            raise ValueError(f'V3_HISTORY_PROBE_RESPONSE_INVALID step={step}') from None
+        if not isinstance(data, dict):
+            raise ValueError(f'V3_HISTORY_PROBE_RESPONSE_INVALID step={step}')
+        return data
+
+    def read(route, proof, step, **params):
         query = urlencode({'wallet': proof['manager'], 'vault': proof['vault'], **params})
-        payload = subprocess.check_output(['curl', '-fsS', '--noproxy', '*', '--max-time', '100', *transport,
-                                           f'{base}/api/v3/{route}?{query}'])
-        result = json.loads(payload)
+        result = read_json(f'{base}/api/v3/{route}?{query}', step, 100)
         expected = {'wallet': proof['manager'], 'vault': proof['vault'], 'network': proof['network'], 'token': proof['token']}
         if (result.get('version') != 1 or result.get('chainId') != 97 or
                 any(str(result.get(key)).lower() != address.lower() for key, address in expected.items())):
@@ -121,8 +138,7 @@ def check_route(profiles, endpoint, required='optional'):
         vault = proof['vault'].lower()
         wallet = proof['manager']
         url = f'{base}/api/v3/community/{vault}/activity/status?wallet={wallet}'
-        raw = subprocess.check_output(['curl', '-fsS', '--noproxy', '*', '--max-time', '15', *transport, url])
-        value = json.loads(raw)
+        value = read_json(url, 'activity-status', 15)
         checked, started, until = (value.get(field) for field in ('checkedAt', 'activatedAt', 'activeUntil'))
         if not (value.get('version') == 1 and value.get('chainId') == 97 and
                 str(value.get('vault')).lower() == vault and str(value.get('wallet')).lower() == wallet.lower() and
@@ -138,7 +154,7 @@ def check_route(profiles, endpoint, required='optional'):
             check_activity(proof)
         if proof.get('keeper'):
             check_automation(base, transport, proof)
-        result = read('member-history', proof)
+        result = read('member-history', proof, 'history-bootstrap')
         anchor = result.get('anchor', {})
         window = result.get('range', {})
         block = anchor.get('block')
@@ -154,12 +170,12 @@ def check_route(profiles, endpoint, required='optional'):
         snapshot = {'anchor': block, 'hash': anchor['hash']}
         first = anchor['firstBlock']
         span = {'from': first, 'to': first}
-        events = read('member-history', proof, **snapshot, **span, category='deposits')
+        events = read('member-history', proof, 'deposit-page', **snapshot, **span, category='deposits')
         if (events.get('anchor') != anchor or events.get('range') != span or
                 not isinstance(events.get('logs'), list) or events.get('requestIds') != [] or
                 any(row.get('blockNumber') != first for row in events['logs'])):
             raise ValueError('V3_HISTORY_EVENT_PAGE_INVALID')
-        withdrawals = read('member-withdrawals', proof, **snapshot, page=0)
+        withdrawals = read('member-withdrawals', proof, 'withdrawal-page', **snapshot, page=0)
         total = withdrawals.get('total')
         if (withdrawals.get('anchor') != anchor or withdrawals.get('page') != 0 or
                 type(total) is not int or total < 0 or not isinstance(withdrawals.get('items'), list) or

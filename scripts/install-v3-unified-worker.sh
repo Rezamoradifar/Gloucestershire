@@ -82,6 +82,9 @@ if [[ ! -e $release && ! -L $release ]]; then
 fi
 [[ -d $release && ! -L $release && $(stat -c %u "$release") == 0 &&
    $(cat "$release/.release") == "$sha" && $((8#$(stat -c %a "$release") & 0022)) == 0 ]]
+if [[ ${profile[0]:-} == --server-policy ]]; then
+  node "$release/scripts/v3-server-activity-policy.mjs" --prepare-storage
+fi
 node "$release/scripts/run-v3-unified-worker.mjs" --init-key "${profile[@]}"
 gas_status=0
 node "$release/scripts/run-v3-unified-worker.mjs" --check "$sha" "${profile[@]}" || gas_status=$?

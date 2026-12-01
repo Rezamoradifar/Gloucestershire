@@ -10,12 +10,35 @@ import {deployUnifiedIsolated} from '../scripts/deploy-v3-unified-isolated.mjs';
 import {deploymentArtifact} from '../scripts/v3-unified-deploy-preflight.mjs';
 import {planUnifiedPreviewSite} from '../scripts/v3-unified-site-preview-preflight.mjs';
 import {runUnifiedKeeperCycle} from '../scripts/run-v3-unified-keeper-cycle.mjs';
-import {readServerActivity,updateServerActivity} from '../scripts/v3-server-activity-policy.mjs';
+import {prepareServerActivityStorage,readServerActivity,updateServerActivity} from '../scripts/v3-server-activity-policy.mjs';
 import {SERVER_POLICY_PROFILE as profile,UNIFIED_MANAGER,UNIFIED_TOKEN} from '../scripts/v3-unified-release-pins.mjs';
 import {createPortfolioCommunity} from '../server/community.mjs';
 import {createApiServer} from '../server/trades-api.mjs';
 
 const mined=async sent=>(await sent).wait();
+
+test('the policy migrates to a service-readable path and is not reset by reinstalling', t=>{
+ const directory=fs.mkdtempSync(path.join(os.tmpdir(),'server-policy-storage-'));
+ t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
+ const legacyDirectory=path.join(directory,'private');
+ fs.mkdirSync(legacyDirectory,{mode:0o700});
+ const legacy=path.join(legacyDirectory,'policy.json'),filename=path.join(directory,'activity','policy.json');
+ const options={filename,legacy,owner:process.getuid(),now:()=>100000};
+ updateServerActivity(UNIFIED_MANAGER,UNIFIED_TOKEN,true,{...options,filename:legacy});
+ const original=fs.readFileSync(legacy);
+ const mask=process.umask(0o077);
+ try{prepareServerActivityStorage(UNIFIED_MANAGER,options);}finally{process.umask(mask);}
+ assert.equal(fs.statSync(legacyDirectory).mode&0o777,0o700);
+ assert.equal(fs.statSync(path.dirname(filename)).mode&0o777,0o755);
+ assert.equal(fs.statSync(filename).mode&0o777,0o644);
+ assert.equal(readServerActivity(UNIFIED_MANAGER,UNIFIED_TOKEN,options).activatedAt,100000);
+ updateServerActivity(UNIFIED_MANAGER,UNIFIED_TOKEN,false,options);
+ prepareServerActivityStorage(UNIFIED_MANAGER,options);
+ assert.equal(readServerActivity(UNIFIED_MANAGER,UNIFIED_TOKEN,options).active,false);
+ assert.deepEqual(fs.readFileSync(legacy),original);
+ fs.chmodSync(path.dirname(filename),0o777);
+ assert.throws(()=>prepareServerActivityStorage(UNIFIED_MANAGER,options),/POLICY_DIRECTORY_UNSAFE/);
+});
 
 test('portfolio accrual follows the server policy without a wallet or contract activation transaction',
  {timeout:300000},async t=>{
