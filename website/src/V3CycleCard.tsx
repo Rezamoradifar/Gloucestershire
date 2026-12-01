@@ -1,4 +1,4 @@
-import {useEffect,useState,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {useV3ChainClock} from './use-v3-chain-clock';
 import {ArrowRight,Clock3,RefreshCw,ShieldCheck} from 'lucide-react';
 import type {V3Snapshot} from './v3-chain';
@@ -7,7 +7,7 @@ import {V3_HOURLY_TEST} from './v3-site-config';
 import {formatV3Amount as money,v3TierName} from './v3-format';
 import DigitalValue from './DigitalValue';
 import {formatUtcTime} from './utc-time';
-import V3PanelActivity,{type PanelActivation} from './V3PanelActivity';
+import V3PanelActivity,{type PanelActivation,type PanelActivityObservation} from './V3PanelActivity';
 import type {PanelActivityClient,PanelActivityStatus} from './v3-panel-activity';
 
 export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnabled=false,onStatus,checking=false,sponsorIssue,onSupport,registrationForm,onDeposit,transactionMessages,panelClient,onPanelActivation,panelBusy=busy}:{
@@ -17,17 +17,19 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
  const now=useV3ChainClock(view);
  const [checkedBlock,setCheckedBlock]=useState<number|null>(null);
  const [statusRequest,setStatusRequest]=useState(0);
- const [serverPolicy,setServerPolicy]=useState<{status:PanelActivityStatus;observedAtMs:number}|null>();
+ const [serverPolicy,setServerPolicy]=useState<PanelActivityObservation|null>();
+ const serverReads=useRef(0);
  useEffect(()=>{
   if(!view.serverPolicy||!view.registered||!panelClient)return;
   let live=true,pending=false;
   async function refresh(){
    if(pending||document.hidden)return;
    pending=true;
+   const request=++serverReads.current;
    try{
     const status=await panelClient!.read();
-    if(live)setServerPolicy({status,observedAtMs:Date.now()});
-   }catch{if(live)setServerPolicy(null);}
+    if(live&&request===serverReads.current)setServerPolicy({status,observedAtMs:Date.now()});
+   }catch{if(live&&request===serverReads.current)setServerPolicy(null);}
    finally{pending=false;}
   }
   void refresh();
@@ -35,6 +37,10 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
   document.addEventListener('visibilitychange',refresh);
   return()=>{live=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',refresh);};
  },[view.serverPolicy,view.registered,panelClient,statusRequest]);
+ function recordServerStatus(status:PanelActivityStatus){
+  serverReads.current++;
+  setServerPolicy({status,observedAtMs:Date.now()});
+ }
  const serverStatus=serverPolicy?.status;
  const policyNow=useV3ChainClock(serverPolicy&&serverStatus?{
   asOf:serverStatus.checkedAt,hash:serverStatus.vault+'/'+serverStatus.wallet+'/'+serverStatus.checkedAt,
@@ -89,8 +95,6 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
   const activityRemaining=view.serverPolicy?serverRemaining:cycle.activityRemaining;
   const activationStatus=active?'Active until '+formatUtcTime(expiry!):
    view.paused||view.suspended||!view.registered||needsCapital?activityReason:
-   view.serverPolicy&&(serverPolicy===null||!panelClient)?'Server activity status unavailable.':
-   view.serverPolicy&&serverPolicy===undefined?'Checking server activity…':
    expiry!==null&&activityRemaining===0?'Expired. Waiting for server renewal.':'Waiting for server activation.';
   const keeperLow=view.keeper?.gasWei!=null&&view.keeper.gasWei<1000000000000000n;
   const dueStatus=!active?'Waiting for account eligibility':keeperLow?'Waiting for platform gas':'Due for keeper verification';
@@ -114,15 +118,15 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
      <p>{remaining===null?'Starts with an active deposit':due?dueStatus:formatUtcTime(cycle.nextAt!)}</p>
      <small>{hourly?'1-hour test cycle':'24-hour cycle'}{partial?' · Loaded additions only':''}</small>
     </div>
-    {view.serverActivation&&<div className="gdp-clock gdp-activity-clock" data-active={active}>
-     <h3><ShieldCheck size={17} aria-hidden="true"/>{view.serverPolicy?'Server earnings activity':'Server-managed earnings activation'}</h3>
+    {view.serverActivation&&!view.serverPolicy&&<div className="gdp-clock gdp-activity-clock" data-active={active}>
+     <h3><ShieldCheck size={17} aria-hidden="true"/>Server-managed earnings activation</h3>
      <div role="timer" aria-live="off" aria-label="Activation countdown">
       <DigitalValue size="clock" value={expiry===null?'--:--:--':v3Countdown(activityRemaining)}/></div>
      <p>{activationStatus}</p>
-     <small>{view.serverPolicy?'Activation is recorded on the server without an on-chain transaction.':
-      'The server handles activation and renewal. No wallet signature or fee is required.'}</small>
+     <small>The server handles activation and renewal. No wallet signature or fee is required.</small>
     </div>}
-    <V3PanelActivity view={view} client={view.serverPolicy?null:panelClient} activate={view.serverPolicy?undefined:onPanelActivation} busy={panelBusy} refreshId={statusRequest}
+    <V3PanelActivity view={view} client={panelClient} activate={onPanelActivation} busy={panelBusy} refreshId={statusRequest}
+     serverStatus={serverPolicy} onServerStatus={recordServerStatus}
      estimate={positions.length||!view.capital?cycle.estimatedDaily+cycle.estimatedCompound:null} hourly={hourly} partial={partial} earningsEligible={active}/>
    </div>
    <div className="gdp-timing-actions"><span role="status">{checking?'Reading account status…':

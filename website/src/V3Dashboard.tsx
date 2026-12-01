@@ -140,7 +140,7 @@ export default function V3Dashboard(){
  const [adminSection,setAdminSection]=useState<AdminSection>('settlements');
  const support=useMemo(()=>config?.unified?.portfolio?portfolioSupport(config.address,wallet,{token:''}):null,
   [config,wallet,walletSession.version]);
- const panelClient=useMemo(()=>support&&config&&(!config.unified?.serverActivation||config.unified.serverPolicy)&&wallet&&chain===97?portfolioActivity(config.address,wallet,support.request):null,
+ const panelClient=useMemo(()=>support&&config&&(!config.unified?.serverActivation||config.unified.serverPolicy)&&wallet&&chain===97?portfolioActivity(config.address,wallet,support.request,config.unified?.serverPolicy):null,
   [support,config,wallet,chain]);
  const [selectedItem,setSelectedItem]=useState<{id:string;scope:string}|null>(null);
  const selectionScope=[walletSession.version,config?.address].join('/');

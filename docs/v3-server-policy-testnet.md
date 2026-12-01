@@ -1,10 +1,12 @@
 # V10 server activity policy
 
-The isolated BNB Testnet dashboard is `/server-policy-test/`. The server
-stores a wallet's 24-hour earnings activity window and checks it before
-signing, sending, or retrying an hourly accrual. The dashboard reads that same
-server decision. Activation, expiry, renewal, and revocation require no chain
-transaction or wallet signature.
+The isolated BNB Testnet dashboard is `/server-policy-test/`. A user selects
+**Activate for 24 hours · Free** and signs a wallet message. The server verifies
+the signature and saves the activity window for that wallet. The dashboard
+shows the server's timer, and the keeper checks the same activity status before
+signing, sending, or retrying an hourly accrual. A new message can renew the
+window after expiry. Each challenge expires after five minutes and is single-use.
+This activation uses a message signature with no network transaction or gas.
 
 The vault retains its registration, principal, suspension and VIP checks.
 Only the designated earnings keeper can call the hourly accrual methods.
@@ -33,11 +35,11 @@ node scripts/v3-server-activity-policy.mjs status "$wallet"
 node scripts/v3-server-activity-policy.mjs disable "$wallet"
 ```
 
-`enable` starts a fresh 24-hour window. `disable` revokes the permission for
-future accruals as soon as the server reads the change. The atomic root-owned
-file is bound to the V10 vault in its deployment proof. The public status
-endpoint returns an individual wallet's activity, while the filesystem policy
-remains controlled by the server operator.
+`enable` starts a fresh 24-hour window. `disable` invalidates the current
+window for future accruals. The user can sign again to start a new window.
+The root-owned policy file is bound to the V10 vault in its deployment proof.
+The activation API applies the operator's policy when it returns a wallet's
+status.
 
 An unobserved, previously signed accrual stays in the keeper journal during
 revocation. The keeper can reconcile a confirmed receipt and only retries the

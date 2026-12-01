@@ -6,7 +6,7 @@ export type PanelActivityStatus={
  version:1;chainId:97;vault:string;wallet:string;activatedAt:number|null;activeUntil:number|null;checkedAt:number;active:boolean;
 };
 
-export function portfolioActivity(vault:string,wallet:string,request:SupportClient['request']){
+export function portfolioActivity(vault:string,wallet:string,request:SupportClient['request'],serverPolicy=false){
  const address=getAddress(vault),member=getAddress(wallet);
  function receipt(value:PanelActivityStatus){
   const validTime=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>0;
@@ -21,7 +21,8 @@ export function portfolioActivity(vault:string,wallet:string,request:SupportClie
  return {
   async read(){return receipt(await request<PanelActivityStatus>('activity/status?wallet='+member));},
   async activate(valid:()=>boolean){
-   const result=receipt(await signWorkspaceMessage<PanelActivityStatus>('activity',member,address,97,valid,request));
+   const purpose=serverPolicy?'server-activity':'activity';
+   const result=receipt(await signWorkspaceMessage<PanelActivityStatus>(purpose,member,address,97,valid,request));
    if(!result.active)throw Error('The activity service did not confirm activation. Check your status.');
    return result;
   }

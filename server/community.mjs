@@ -76,13 +76,14 @@ export async function createCommunity({file,owner,isAdmin,chainId,contract,origi
  }
  const activityRoute=portfolio && route.startsWith('activity/');
  if(activityRoute){
-  if(serverActivation||(serverPolicy&&(route!=='activity/status'||method!=='GET')))
+  if(serverActivation)
    throw fail(404,'Earnings activation is managed by the server.');
   const from=req.headers.origin;
   const allowedOrigin=from===origin || (origin==='https://globaldroptrade.com' && from==='https://www.globaldroptrade.com');
   if((from!==undefined&&!allowedOrigin)||req.headers['sec-fetch-site']==='cross-site')throw fail(403,'Activity belongs to another website.');
  }
  function activityStatus(wallet,activatedAt){
+  if(serverPolicy)return serverPolicy(contract,wallet,{signedAt:activatedAt});
   const checkedAt=Math.floor(now()/1000),activeUntil=activatedAt===null?null:activatedAt+86400;
   return {version:1,wallet,activatedAt,activeUntil,checkedAt,active:activeUntil!==null&&checkedAt<activeUntil};
  }
@@ -90,8 +91,7 @@ export async function createCommunity({file,owner,isAdmin,chainId,contract,origi
   const address=url.searchParams.get('wallet');
   if(!isAddress(address))throw fail(400,'Invalid wallet.');
   const wallet=getAddress(address);
-  const status=serverPolicy?serverPolicy(contract,wallet):activityStatus(wallet,state.panelActivity?.[wallet]??null);
-  send(200,status);return true;
+  send(200,activityStatus(wallet,state.panelActivity?.[wallet]??null));return true;
  }
  const activityChallenge=activityRoute&&route==='activity/challenge';
  if((route==='challenge'||activityChallenge)&&method==='POST'){
@@ -107,7 +107,9 @@ export async function createCommunity({file,owner,isAdmin,chainId,contract,origi
   if(pending.size>=1000)throw fail(429,'Try again shortly.');
   const nonce=randomBytes(24).toString('hex'),expires=now()+300000;
   const title=activityChallenge?'GlobalDropTrade 24-hour account activity':'GlobalDropTrade support sign-in';
-  const notice=activityChallenge?'Activate my account panel for 24 hours. No network fee, transaction or token approval.':
+  const notice=activityChallenge?serverPolicy?
+   'Activate my test earnings activity for 24 hours. No network fee, transaction or token approval.':
+   'Activate my account panel for 24 hours. No network fee, transaction or token approval.':
    'This signature authenticates support access only. It does not authorize a transaction.';
   const message=[title,'Origin: '+origin,'Chain: '+chainId,'Contract: '+contract,'Wallet: '+wallet,'Nonce: '+nonce,'Expires: '+new Date(expires).toISOString(),notice].join('\n');
   pending.set(nonce,{wallet,message,expires});send(200,{nonce,message});return true;
@@ -124,10 +126,19 @@ export async function createCommunity({file,owner,isAdmin,chainId,contract,origi
     if(now()>=challenge.expires)throw fail(401,'Activity signing request expired.');
     const entries=next.panelActivity??={};
     const previous=entries[signer],current=Math.floor(now()/1000);
+    if(serverPolicy){
+     const active=activityStatus(signer,previous??null);
+     if(active.active)return active;
+     if(previous===undefined&&Object.keys(entries).length>=100000){
+      for(const wallet of Object.keys(entries))if(entries[wallet]+86400<=current)delete entries[wallet];
+     }
+    }
     // Repeated approvals within an hour return the original window, including simultaneous clicks.
     if(previous===undefined&&Object.keys(entries).length>=100000)throw fail(503,'Activity storage is full.');
-    if(previous===undefined||current>=previous+3600)entries[signer]=current;
-    return activityStatus(signer,entries[signer]);
+    if(serverPolicy||previous===undefined||current>=previous+3600)entries[signer]=current;
+    const result=activityStatus(signer,entries[signer]);
+    if(serverPolicy&&!result.active)throw fail(409,'Activity changed. Sign a new activation message.');
+    return result;
    });
    send(200,receipt);return true;
   }

@@ -66,12 +66,16 @@ describe('V3 cycle eligibility presentation',()=>{
   expect(render({...view,asOf:100000})).toContain('Expired. Waiting for server renewal.');
   expect(render({...view,eligible:false,suspended:true})).toContain('This test account is suspended.');
  });
- it('never treats chain eligibility or an old chain timestamp as server activity in V10',()=>{
-  const html=render({portfolio:true,serverActivation:true,serverPolicy:true,unifiedPage:null});
-  expect(html).toContain('Server earnings activity');
-  expect(html).toContain('Server activity status unavailable');
+ it('offers the free V10 activation while waiting for confirmed server activity',()=>{
+  const unused=()=>Promise.reject(Error('Static preview'));
+  const html=renderToStaticMarkup(<V3CycleCard view={{...base,portfolio:true,serverActivation:true,serverPolicy:true,unifiedPage:null}}
+   busy panelBusy={false} panelClient={{read:unused,activate:unused}} onPanelActivation={unused}
+   onCheckIn={()=>{}} onPositions={()=>{}}/>);
+  expect(html).toContain('24-hour earnings activity');
+  expect(html).toContain('Checking earnings activity');
   expect(html).not.toContain('Active until');
-  expect(html).not.toContain('gdp-sign-activity');
+  expect(html).toMatch(/<button[^>]*class="gdp-sign-activity"[^>]*>Activate for 24 hours · Free/);
+  expect(html).not.toMatch(/<button[^>]*class="gdp-sign-activity"[^>]*disabled/);
   expect(html).not.toContain('Renew earnings');
  });
  it('keeps the Pro tier visible after expiry and distinguishes both blockers for a due lot',()=>{

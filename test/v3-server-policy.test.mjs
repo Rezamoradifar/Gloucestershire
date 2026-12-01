@@ -10,7 +10,7 @@ import {deployUnifiedIsolated} from '../scripts/deploy-v3-unified-isolated.mjs';
 import {deploymentArtifact} from '../scripts/v3-unified-deploy-preflight.mjs';
 import {planUnifiedPreviewSite} from '../scripts/v3-unified-site-preview-preflight.mjs';
 import {runUnifiedKeeperCycle} from '../scripts/run-v3-unified-keeper-cycle.mjs';
-import {prepareServerActivityStorage,readServerActivity,updateServerActivity} from '../scripts/v3-server-activity-policy.mjs';
+import {keeperActivityAllowed,prepareServerActivityStorage,readServerActivity,updateServerActivity} from '../scripts/v3-server-activity-policy.mjs';
 import {SERVER_POLICY_PROFILE as profile,UNIFIED_MANAGER,UNIFIED_TOKEN} from '../scripts/v3-unified-release-pins.mjs';
 import {createPortfolioCommunity} from '../server/community.mjs';
 import {createApiServer} from '../server/trades-api.mjs';
@@ -93,7 +93,7 @@ test('portfolio accrual follows the server policy without a wallet or contract a
  const read=who=>readServerActivity(vault.target,who,options);
  const set=enabled=>updateServerActivity(vault.target,wallet,enabled,options);
  const run=()=>runUnifiedKeeperCycle({provider,signer:keeper,proof,waitReceipt:confirmed,
-  journalDirectory:path.join(directory,'journal'),activityAllowed:who=>read(who).active});
+  journalDirectory:path.join(directory,'journal'),activityAllowed:async who=>read(who).active});
  const originalMemberNonce=await provider.getTransactionCount(wallet);
  const originalMemberBalance=await provider.getBalance(wallet);
  const originalKeeperNonce=await provider.getTransactionCount(keeper.address);
@@ -130,24 +130,64 @@ test('portfolio accrual follows the server policy without a wallet or contract a
   assert.equal((await run()).state,'IDLE_CHECKPOINT_RECORDED');
   assert.equal(await provider.getTransactionCount(keeper.address),previousNonce);
  });
- await t.test('the dashboard uses the same server state and user activity writes are disabled',async()=>{
+ await t.test('a one-use wallet message activates the same live policy read by the keeper',async()=>{
   const reader={portfolioProfiles:[{proof,profile}],supportAuthority:()=>async()=>false};
-  const community=createPortfolioCommunity(reader,{directory:path.join(directory,'community'),telegram:null,
-   policyStatus:(target,who)=>readServerActivity(target,who,options)});
+  const community=createPortfolioCommunity(reader,{directory:path.join(directory,'community'),telegram:null,now:()=>now*1000,
+   policyStatus:(target,who,activity)=>readServerActivity(target,who,{...options,...activity})});
   const server=createApiServer({publicConfig:{}},{portfolioCommunity:community});
   server.listen(0,'127.0.0.1');await once(server,'listening');
-  const base='http://127.0.0.1:'+server.address().port+'/api/v3/community/'+vault.target.toLowerCase()+'/activity/';
+  const origin='http://127.0.0.1:'+server.address().port;
+  const base=origin+'/api/v3/community/'+vault.target.toLowerCase()+'/activity/';
+  const signedBy=new Wallet(keys[1].secretKey);
+  assert.equal(signedBy.address,wallet);
+  const keeperOptions={now:()=>now,request:(url,init)=>{
+   const route=new URL(url);
+   assert.equal(route.origin,'http://127.0.0.1:3115');
+   return fetch(origin+route.pathname+route.search,init);
+  }};
+  const allowed=()=>keeperActivityAllowed(vault.target,wallet,keeperOptions);
   try{
    const status=async()=>await (await fetch(base+'status?wallet='+wallet)).json();
+   const post=(route,body)=>fetch(base+route,{method:'POST',body:JSON.stringify(body)});
+   const challenge=async()=>await (await post('challenge',{wallet})).json();
+   async function signActivation(){
+    const request=await challenge();
+    return {nonce:request.nonce,signature:await signedBy.signMessage(request.message)};
+   }
    assert.equal((await status()).active,false);
+   assert.equal(await allowed(),false);
    const approved=set(true);
    assert.deepEqual(await status(),approved);
-   const rejected=await fetch(base+'challenge',{method:'POST',body:JSON.stringify({wallet})});
-   assert.equal(rejected.status,404);
+   set(false);now++;
+   const nonceBefore=await provider.getTransactionCount(wallet);
+   const request=await challenge();
+   assert.match(request.message,/Activate my test earnings activity for 24 hours/);
+   const invalid={nonce:request.nonce,signature:await keeper.signMessage(request.message)};
+   assert.equal((await post('activate',invalid)).status,401);
+   const activation={nonce:request.nonce,signature:await signedBy.signMessage(request.message)};
+   const accepted=await post('activate',activation);
+   assert.equal(accepted.status,200);
+   const activated=await accepted.json();
+   assert.equal(activated.activeUntil,now+86400);
+   assert.deepEqual(await status(),activated);
+   assert.equal(await allowed(),true);
+   assert.equal(await provider.getTransactionCount(wallet),nonceBefore);
+   assert.equal((await post('activate',activation)).status,401);
+   now+=3601;
+   assert.deepEqual((await (await post('activate',await signActivation())).json()).activeUntil,activated.activeUntil);
+   now=activated.activeUntil;
+   assert.equal(await allowed(),false);
+   const renewed=await (await post('activate',await signActivation())).json();
+   assert.equal(renewed.activeUntil,now+86400);
+   assert.equal(await allowed(),true);
+   set(false);
+   assert.equal(await allowed(),false);
    fs.chmodSync(options.filename,0o666);
    const unsafe=await fetch(base+'status?wallet='+wallet);
    assert.equal(unsafe.status,500);
-  fs.chmodSync(options.filename,0o644);
+   await assert.rejects(allowed(),/UNIFIED_SERVER_ACTIVITY_API_UNAVAILABLE/);
+   fs.chmodSync(options.filename,0o644);
+   set(true);
   }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
  });
  await t.test('a revoked wallet cannot resume its saved accrual until approved again',async()=>{

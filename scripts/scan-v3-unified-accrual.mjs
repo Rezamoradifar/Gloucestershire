@@ -39,7 +39,7 @@ export async function scanUnifiedAccrual({vault,book,blockNumber,blockTimestamp,
  while(current.member<members&&work<maxWork&&selected.length<maxResults){
   const user=getAddress(await vault.memberAt(current.member,at));
   if(user===ZeroAddress)throw Error('INVALID_UNIFIED_MEMBER');
-  const eligible=activityAllowed&&!activityAllowed(user)?false:
+  const eligible=activityAllowed&&!(await activityAllowed(user))?false:
    dailyPlan?await vault.canSettleEarnedDays(user,at):await vault.isEligible(user,at);
   if(typeof eligible!=='boolean')throw Error('INVALID_UNIFIED_ELIGIBILITY');
   if(!eligible){current.member++;current.position=0;current.lot=0;work++;continue;}

@@ -83,7 +83,7 @@ export async function resumeUnifiedSignedAccrual({provider,proof,operator,record
   throw Error('UNIFIED_KEEPER_TEST_BNB_TOO_LOW');
  await recheckUnifiedBlock(provider,simulation.block);
  if(!await observe())return {transactionSent:false};
- if(proof.status===SERVER_POLICY_PROFILE.status&&!activityAllowed?.(candidate.member))
+ if(proof.status===SERVER_POLICY_PROFILE.status&&!(await activityAllowed?.(candidate.member)))
   return {transactionSent:false};
  const response=await provider.broadcastTransaction(record.rawTransaction);
  if(String(response?.hash).toLowerCase()!==tx.hash.toLowerCase())

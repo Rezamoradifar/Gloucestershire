@@ -86,11 +86,11 @@ export async function executeWithKeeperLock({provider,signer,proof,candidate,jou
  ]);
  if(!Number.isSafeInteger(latest)||latest<0||pending!==latest)throw Error('UNIFIED_KEEPER_PENDING_NONCE_NEEDS_REVIEW');
  const data=ABI.encodeFunctionData(simulation.method,simulation.args);
- const checkActivity=()=>{
-  if(proof.status===SERVER_POLICY_PROFILE.status&&!activityAllowed?.(simulation.member))
+ const checkActivity=async()=>{
+  if(proof.status===SERVER_POLICY_PROFILE.status&&!(await activityAllowed?.(simulation.member)))
    throw Error('UNIFIED_SERVER_POLICY_INACTIVE');
  };
- checkActivity();
+ await checkActivity();
  const raw=await signer.signTransaction({chainId:97,type:0,nonce:latest,to:simulation.vault,
   value:0n,data,gasLimit:simulation.gasLimit,gasPrice:simulation.gasPrice});
  const signed=Transaction.from(raw),hash=keccak256(raw);
@@ -99,7 +99,7 @@ export async function executeWithKeeperLock({provider,signer,proof,candidate,jou
     signed.data.toLowerCase()!==data.toLowerCase()||signed.gasLimit!==simulation.gasLimit||
     signed.gasPrice!==simulation.gasPrice||signed.hash?.toLowerCase()!==hash.toLowerCase())
   throw Error('UNIFIED_SIGNED_TRANSACTION_MISMATCH');
- checkActivity();
+ await checkActivity();
  journal.prepare({status:'PREPARED',chainId:97,hash,nonce:latest,operator,vault:simulation.vault,
   member:simulation.member,positionId:simulation.positionId,method:simulation.method,
   transactionData:data,rawTransaction:raw,gasLimit:simulation.gasLimit.toString(),gasPrice:simulation.gasPrice.toString(),

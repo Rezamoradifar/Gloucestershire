@@ -4,10 +4,10 @@ import {readWalletSelection} from './wallet-read';
 
 type AuthRequest = <T>(route:string, method:string, body:unknown)=>Promise<T>;
 
-type WalletPurpose='support'|'activity';
+type WalletPurpose='support'|'activity'|'server-activity';
 
 export async function signWorkspaceMessage<T>(purpose:WalletPurpose,who:string,contract:string,chainId:number,valid:()=>boolean,request:AuthRequest):Promise<T>{
- const activity=purpose==='activity';
+ const activity=purpose!=='support';
  if(!isAddress(who))throw Error('Connect a valid wallet.');
  const wallet=getWalletProvider();if(!wallet)throw Error('Connect a wallet before signing in.');
  const check=async()=>{
@@ -32,7 +32,9 @@ export async function signWorkspaceMessage<T>(purpose:WalletPurpose,who:string,c
   lines[5]!=='Nonce: '+challenge.nonce||!lines[6]?.startsWith('Expires: ')||
   !Number.isFinite(Date.parse(lines[6].slice(9)))||Date.parse(lines[6].slice(9))<=Date.now()||
   (activity&&Date.parse(lines[6].slice(9))>Date.now()+360000)||
-  lines[7]!==(activity?'Activate my account panel for 24 hours. No network fee, transaction or token approval.':
+  lines[7]!==(activity?purpose==='server-activity'?
+   'Activate my test earnings activity for 24 hours. No network fee, transaction or token approval.':
+   'Activate my account panel for 24 hours. No network fee, transaction or token approval.':
    'This signature authenticates support access only. It does not authorize a transaction.'))
   throw Error((activity?'Activity':'Support')+' challenge does not match this wallet and workspace.');
  const provider=new BrowserProvider(wallet);

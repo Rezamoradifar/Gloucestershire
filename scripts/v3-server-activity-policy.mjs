@@ -28,29 +28,53 @@ function readPolicy(vault,filename,owner){
   const raw=JSON.parse(fs.readFileSync(fd,'utf8'));
   if(raw?.version!==1||raw.vault!==vault||!raw.accounts||typeof raw.accounts!=='object'||Array.isArray(raw.accounts))
    throw Error('UNIFIED_SERVER_POLICY_IDENTITY_INVALID');
-  const entries=Object.entries(raw.accounts);
+  const revocations=raw.revocations??{};
+  if(typeof revocations!=='object'||Array.isArray(revocations))
+   throw Error('UNIFIED_SERVER_POLICY_IDENTITY_INVALID');
+  const entries=[...Object.entries(raw.accounts),...Object.entries(revocations)];
   if(entries.length>MAX_ACCOUNTS||entries.some(([wallet,time])=>address(wallet)!==wallet||!validTime(time)))
    throw Error('UNIFIED_SERVER_POLICY_ENTRY_INVALID');
-  return raw.accounts;
+  return {accounts:raw.accounts,revocations};
  }finally{fs.closeSync(fd);}
 }
 
-export function readServerActivity(vault,wallet,{filename=POLICY,owner=0,now=unixNow}={}){
+export function readServerActivity(vault,wallet,{filename=POLICY,owner=0,now=unixNow,signedAt=null}={}){
  const target=address(vault),member=address(wallet),checkedAt=now();
  if(!validTime(checkedAt))throw Error('UNIFIED_SERVER_POLICY_TIME_INVALID');
- const activatedAt=readPolicy(target,filename,owner)?.[member]??null;
+ if(signedAt!==null&&!validTime(signedAt))throw Error('UNIFIED_SERVER_POLICY_TIME_INVALID');
+ const policy=readPolicy(target,filename,owner);
+ const revokedAt=policy?.revocations[member]??0;
+ const activatedAt=Math.max(policy?.accounts[member]??0,signedAt>revokedAt?signedAt:0)||null;
  if(activatedAt!==null&&activatedAt>checkedAt)throw Error('UNIFIED_SERVER_POLICY_TIME_INVALID');
  const activeUntil=activatedAt===null?null:activatedAt+DAY;
  return {version:1,chainId:97,vault:target,wallet:member,activatedAt,activeUntil,checkedAt,
   active:activeUntil!==null&&checkedAt<activeUntil};
 }
 
-function writePolicy(filename,vault,accounts){
+// The API is the only writer of signed activations. Recheck its status each
+// time the keeper considers a member for scanning, signing, or retrying.
+export async function keeperActivityAllowed(vault,wallet,{request=fetch,now=unixNow}={}){
+ const target=address(vault),member=address(wallet),started=now();
+ const url='http://127.0.0.1:3115/api/v3/community/'+target.toLowerCase()+'/activity/status?wallet='+member;
+ try{
+  const response=await request(url,{redirect:'error',signal:AbortSignal.timeout(2500)});
+  if(!response.ok)throw Error();
+  const {version,chainId,vault:actualVault,wallet:actualWallet,checkedAt,activatedAt,activeUntil,active}=await response.json();
+  const checkedNow=now();
+  if(version!==1||chainId!==97||actualVault!==target||actualWallet!==member||
+     !validTime(checkedAt)||checkedAt<started||checkedAt>checkedNow||
+     (activatedAt===null?activeUntil!==null:(!validTime(activatedAt)||activatedAt>checkedAt||activeUntil!==activatedAt+DAY))||
+     active!==(activeUntil!==null&&checkedAt<activeUntil))throw Error();
+  return active&&checkedNow<activeUntil;
+ }catch{throw Error('UNIFIED_SERVER_ACTIVITY_API_UNAVAILABLE');}
+}
+
+function writePolicy(filename,vault,policy){
  const directory=path.dirname(filename),temp=path.join(directory,'.v3-activity-'+randomBytes(12).toString('hex'));
  const fd=fs.openSync(temp,'wx',0o600);
  try{
   try{
-   fs.writeFileSync(fd,JSON.stringify({version:1,vault,accounts})+'\n');
+   fs.writeFileSync(fd,JSON.stringify({version:1,vault,...policy})+'\n');
    fs.fchmodSync(fd,0o644);fs.fsyncSync(fd);
   }finally{fs.closeSync(fd);}
   fs.renameSync(temp,filename);
@@ -68,19 +92,21 @@ export function prepareServerActivityStorage(vault,{filename=POLICY,legacy=LEGAC
  // The installer runs with umask 077. Only this dedicated root-owned directory needs to be traversable.
  if((stat.mode&0o777)!==0o755)fs.chmodSync(directory,0o755);
  if(readPolicy(target,filename,owner)===null)
-  writePolicy(filename,target,readPolicy(target,legacy,owner)??{});
+  writePolicy(filename,target,readPolicy(target,legacy,owner)??{accounts:{},revocations:{}});
 }
 
 export function updateServerActivity(vault,wallet,enabled,{filename=POLICY,owner=0,now=unixNow}={}){
  const target=address(vault),member=address(wallet),time=now();
  if(typeof enabled!=='boolean'||!validTime(time))throw Error('UNIFIED_SERVER_POLICY_DECISION_INVALID');
- const accounts=readPolicy(target,filename,owner)??{};
+ const policy=readPolicy(target,filename,owner)??{accounts:{},revocations:{}};
+ const {accounts,revocations}=policy;
  // Remove elapsed windows on writes to keep the policy bounded.
- for(const [key,started] of Object.entries(accounts))if(started+DAY<=time)delete accounts[key];
- if(enabled)accounts[member]=time;
- else delete accounts[member];
- if(Object.keys(accounts).length>MAX_ACCOUNTS)throw Error('UNIFIED_SERVER_POLICY_LIMIT');
- writePolicy(filename,target,accounts);
+ for(const entries of [accounts,revocations])
+  for(const [key,started] of Object.entries(entries))if(started+DAY<=time)delete entries[key];
+ if(enabled){accounts[member]=time;delete revocations[member];}
+ else{delete accounts[member];revocations[member]=time;}
+ if(Object.keys(accounts).length+Object.keys(revocations).length>MAX_ACCOUNTS)throw Error('UNIFIED_SERVER_POLICY_LIMIT');
+ writePolicy(filename,target,policy);
  return readServerActivity(target,member,{filename,owner,now});
 }
 

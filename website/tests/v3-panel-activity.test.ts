@@ -12,7 +12,7 @@ const activityMessage=()=>['GlobalDropTrade 24-hour account activity','Origin: '
  'Wallet: '+member.address,'Nonce: '+nonce,'Expires: '+new Date(Date.now()+300000).toISOString(),
  'Activate my account panel for 24 hours. No network fee, transaction or token approval.'].join('\n');
 const now=()=>Math.floor(Date.now()/1000);
-function service(message=activityMessage(),overrides={}){
+function service(message=activityMessage(),overrides={},serverPolicy=false){
  let recorded=false;
  const fetcher=vi.fn(async(url:string,init:RequestInit)=>{
   const path=url.split('/activity/')[1],body=init.body?JSON.parse(init.body as string):null;
@@ -25,7 +25,7 @@ function service(message=activityMessage(),overrides={}){
  });
  vi.stubGlobal('fetch',fetcher);
  const support=portfolioSupport(vault,member.address,{token:'unrelated-ticket-session'});
- return {client:portfolioActivity(vault,member.address,support.request),fetcher};
+ return {client:portfolioActivity(vault,member.address,support.request,serverPolicy),fetcher};
 }
 beforeEach(()=>{
  vi.stubGlobal('window',{location:{origin}});
@@ -39,6 +39,13 @@ beforeEach(()=>{
 });
 afterEach(()=>vi.unstubAllGlobals());
 describe('free portfolio panel activation',()=>{
+ it('confirms V10 earnings activity with a message signature and no transaction',async()=>{
+  const message=activityMessage().replace('Activate my account panel','Activate my test earnings activity');
+  const {client}=service(message,{},true);
+  expect((await client.activate(()=>true)).active).toBe(true);
+  expect(wallet.request.mock.calls.map(([r])=>r.method).filter(m=>!['eth_chainId','eth_accounts'].includes(m))).toEqual(['personal_sign']);
+  await expect(service(activityMessage(),{},true).client.activate(()=>true)).rejects.toThrow('does not match');
+ });
  it('reads with no wallet call, signs exactly one message, verifies the receipt and never requests gas',async()=>{
   const {client,fetcher}=service();expect((await client.read()).active).toBe(false);expect(wallet.request).not.toHaveBeenCalled();
   const confirmed=await client.activate(()=>true);expect(confirmed.active).toBe(true);

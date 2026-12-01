@@ -7,7 +7,7 @@ import {verifyUnifiedRelease} from './verify-v3-unified-release.mjs';
 import {WorkerRpcProvider, transportReason, withUnifiedReadRpc} from './v3-unified-verification-rpc.mjs';
 import {recheckUnifiedBlock,validateUnifiedProof} from './verify-v3-unified-deployment.mjs';
 import {SERVER_POLICY_PROFILE,UNIFIED_DEPLOYER,unifiedProfileForFlag} from './v3-unified-release-pins.mjs';
-import {readServerActivity} from './v3-server-activity-policy.mjs';
+import {keeperActivityAllowed} from './v3-server-activity-policy.mjs';
 import {isV3SystemdCredential} from './global-v3-auto-compound-keeper.mjs';
 import {checkpointIdentity,readCheckpoint} from './checkpoint-v3-unified-idle-scan.mjs';
 import {ensurePrivateJournalDirectory, openUnifiedJournal} from './v3-unified-keeper-journal.mjs';
@@ -152,7 +152,7 @@ async function tick(provider, signer, proof, directory, publicDirectory) {
     const args = {provider, proof, operator:signer.address, state,
       save:next => atomicFile(volumeFile, JSON.stringify(next) + '\n')};
     const activityAllowed=proof.status===SERVER_POLICY_PROFILE.status
-      ? member=>readServerActivity(proof.vault,member).active : undefined;
+      ? member=>keeperActivityAllowed(proof.vault,member) : undefined;
     const result=await combinedCycle({hasAccrual, hasVolume:!!state.pendingTransaction,
       recoverVolume:() => reconcileUnifiedNetworkVolume({...args, resume:true}),
       checkVolume:() => reconcileUnifiedNetworkVolume(args),
