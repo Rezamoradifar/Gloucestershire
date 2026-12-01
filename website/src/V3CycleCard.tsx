@@ -10,9 +10,9 @@ import {formatUtcTime} from './utc-time';
 import V3PanelActivity,{type PanelActivation} from './V3PanelActivity';
 import type {PanelActivityClient} from './v3-panel-activity';
 
-export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnabled=false,onStatus,checking=false,sponsorIssue,onSupport,registrationForm,onDeposit,onWalletPaidCheckIn,transactionMessages,panelClient,onPanelActivation,panelBusy=busy}:{
+export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnabled=false,onStatus,checking=false,sponsorIssue,onSupport,registrationForm,onDeposit,transactionMessages,panelClient,onPanelActivation,panelBusy=busy}:{
  view:V3Snapshot;busy:boolean;unifiedEnabled?:boolean;onStatus?:()=>void|Promise<number|undefined>;checking?:boolean;onCheckIn:()=>void;onPositions:()=>void;sponsorIssue?:string;onSupport?:()=>void;
- registrationForm?:ReactNode;onDeposit?:()=>void;onWalletPaidCheckIn?:()=>void;transactionMessages?:ReactNode;panelClient?:PanelActivityClient|null;onPanelActivation?:PanelActivation;panelBusy?:boolean;
+ registrationForm?:ReactNode;onDeposit?:()=>void;transactionMessages?:ReactNode;panelClient?:PanelActivityClient|null;onPanelActivation?:PanelActivation;panelBusy?:boolean;
 }){
  const now=useV3ChainClock(view);
  const [checkedBlock,setCheckedBlock]=useState<number|null>(null);
@@ -93,16 +93,14 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
    {!readyForActivity&&onDeposit&&<button type="button" disabled={busy||!unifiedEnabled||view.suspended||view.paused}
     onClick={onDeposit}>{view.registered?'Open deposit form':'Register with first deposit'}</button>}
    {keeperLow&&<p className="gdp-sponsor-status">Automatic earnings are waiting for the platform to fund its keeper.</p>}
-   {readyForActivity&&<details className="gdp-chain-activation"><summary>On-chain earnings activation</summary>
+   {readyForActivity&&<details className="gdp-chain-activation" open={!active||Boolean(sponsorIssue)}><summary>On-chain earnings activation</summary>
     <p>{active?'Earnings eligibility confirmed.':activityReason}</p>
     {expiry!==null&&<p>Contract activity <span role="timer" aria-live="off" aria-label="Contract activity countdown">{v3Countdown(cycle.activityRemaining)}</span>
      {' · '}{cycle.activityRemaining?'Expires ':'Expired '}{formatUtcTime(expiry)}</p>}
-    <button type="button" disabled={activityDisabled} onClick={onCheckIn}>Request sponsored on-chain {expiry===null?'activation':'renewal'}</button>
+    <button type="button" disabled={activityDisabled} onClick={onCheckIn}>{expiry===null?'Activate earnings · Free':'Renew earnings · Free'}</button>
     {checkInWait>0&&<small>Renewal opens {formatUtcTime(view.lastCheckIn+3600)}.</small>}
-    {sponsorIssue&&<div className="gdp-sponsor-status"><p role="status">{sponsorIssue}</p><div className="gdp-renewal-options">
-     {onWalletPaidCheckIn&&!activityDisabled&&<button type="button" onClick={onWalletPaidCheckIn}>
-      {expiry===null?'Activate with tBNB fee':'Renew with tBNB fee'}</button>}
-     {onSupport&&<button type="button" onClick={onSupport}>Contact support about renewal</button>}</div></div>}
+    {sponsorIssue&&<div className="gdp-sponsor-status"><p role="status">{sponsorIssue}</p>
+     {onSupport&&<button type="button" onClick={onSupport}>Contact support about renewal</button>}</div>}
    </details>}
    {transactionMessages}
    <details><summary>Cycle estimate and positions</summary>{forecast}

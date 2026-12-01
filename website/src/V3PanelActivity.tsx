@@ -58,14 +58,14 @@ export default function V3PanelActivity({view,client,activate,busy,refreshId,est
  const disabled=busy||pending||cooldown||!client||!activate||view.suspended||view.paused;
  return <>
   <div className="gdp-clock gdp-activity-clock" data-active={active}>
-   <h3><ShieldCheck size={17} aria-hidden="true"/>24-hour account activity</h3>
+   <h3><ShieldCheck size={17} aria-hidden="true"/>24-hour panel activity</h3>
    <div role="timer" aria-live="off" aria-label="Panel activity countdown"><DigitalValue size="clock"
     value={expires?v3Countdown(Math.max(0,expires-now)):'--:--:--'}/></div>
    <p>{expires?(active?'Active until ':'Expired ')+formatUtcTime(expires):
     !view.registered?'Register this wallet to activate your account.':status?'Ready to activate':!client||message&&!pending?'Panel activity status unavailable':'Checking panel activity…'}</p>
    {view.registered&&<>
     <button className="gdp-sign-activity" type="button" disabled={disabled} aria-busy={pending} onClick={()=>void sign()}>
-     {pending?'Waiting for signature…':cooldown?'Panel activity is active':started?'Renew activity · Free':'Activate account · Free'}</button>
+     {pending?'Waiting for signature…':cooldown?'Panel activity is active':started?'Renew panel activity · Free':'Activate panel · Free'}</button>
     <small>{view.suspended?'This test account is suspended.':view.paused?'The test contract is paused.':cooldown&&started?
      'Renewal opens '+formatUtcTime(started+3600)+'.':'Sign one wallet message. No network fee.'}</small>
    </>}
