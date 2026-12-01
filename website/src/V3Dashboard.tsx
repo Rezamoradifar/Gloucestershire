@@ -45,6 +45,7 @@ import {prepareUnifiedPageAction,unifiedWithdrawalWindow,type UnifiedPositionPag
 import V3ClassicOverview from './V3ClassicOverview';
 import {V3TransactionReview,useV3TransactionReview} from './V3TransactionReview';
 import V3HistoryPanel from './V3HistoryPanel';
+import V3LiveDeposits from './V3LiveDeposits';
 import V3KeeperStatus from './V3KeeperStatus';
 import V3PayoutReceipt from './V3PayoutReceipt';
 import V3WithdrawalHistory from './V3WithdrawalHistory';
@@ -496,14 +497,13 @@ export default function V3Dashboard(){
  const claims=view?v3PrepareUserClaims(view.ledger):null;
  const due=view?.positions.filter(p=>(!config?.unified||!p.fromReinvestment)&&p.principal>0n&&view.asOf>=p.lastAccruedAt+V3_PERIOD_SECONDS).slice(0,20).map(p=>p.id)??[];
  const renewalIssue=sponsorIssue&&sponsorIssue.scope===reviewKey&&sponsorIssue.lastCheckIn===view?.lastCheckIn?sponsorIssue.message:undefined;
- async function checkInUnified(payWithWallet=false){
+ async function checkInUnified(){
   if(busy||inFlight.current)return;
   if(unifiedReadOnly){setError('The unified testnet preview is read-only.');return;}
   if(!wallet||!config?.unified||chain!==97||!view){setError('Connect and verify your BNB Testnet account.');return;}
   if(pendingReviewGate()){setError('Check your wallet transaction history before trying again.');return;}
   if(!view.registered||view.suspended||view.paused){setError('This test account cannot check in.');return;}
-  if(payWithWallet&&!renewalIssue)return;
-  const sponsored=config.unified.portfolio===true&&!payWithWallet;
+  const sponsored=config.unified.portfolio===true;
   if(!sponsored&&view.gasWei===0n){setError('This wallet needs tBNB for a wallet-paid renewal.');return;}
   if(!await confirmAction(sponsored?'Review sponsored renewal':'Review wallet-paid renewal',sponsored
    ?'Renew the 24-hour activity window if a sponsor covers the network fee? Your wallet pays zero.'
@@ -519,13 +519,13 @@ export default function V3Dashboard(){
     confirmedBlock.current=Math.max(confirmedBlock.current,detail.blockNumber);
    if(detail.step==='wallet_request')progressHash=undefined;if(detail.hash)progressHash=detail.hash;setTransactionProgress(detail);};
   try{
-   const result=await sendV3UnifiedCheckIn(p,wallet,config,{enabled:unifiedEnabled,payWithWallet,onProgress:report});
+   const result=await sendV3UnifiedCheckIn(p,wallet,config,{enabled:unifiedEnabled,onProgress:report});
    tracker.complete();
    if(currentReviewKey.current!==reviewKey)return;
    setSponsorIssue(null);setTxHash(result.hash);
-   if(config.unified.portfolio){
+   if(sponsored){
     const activity=result.eligible?'Activity renewed for 24 hours.':'Activity recorded. Earnings eligibility is still pending.';
-    setNotice(activity+(sponsored?' Your wallet paid zero gas.':' Your wallet paid the tBNB network fee.'));
+    setNotice(activity+' Your wallet paid zero gas.');
    }else setNotice('Test check-in confirmed. Eligible claims require separate accrual.');
    await refresh();
   }catch(e){const message=e instanceof Error?e.message:'V3 check-in not confirmed.';
@@ -709,7 +709,7 @@ export default function V3Dashboard(){
  const portfolioTiming=view?.portfolio?<V3CycleCard key={selectionScope+wallet} view={view} busy={busy||reviewRequired||unifiedReadOnly} panelBusy={busy||Boolean(review)} panelClient={panelClient} onPanelActivation={activatePanel}
   onSupport={()=>navigate('tickets')} onStatus={()=>refresh()} checking={loading} onCheckIn={checkIn} onPositions={()=>navigate('positions')}
   registrationForm={registrationForm} onDeposit={()=>navigate('positions',value,'deposit')}
-  sponsorIssue={renewalIssue} onWalletPaidCheckIn={()=>void checkInUnified(true)}
+  sponsorIssue={renewalIssue}
   transactionMessages={showProgressInTiming?transactionMessages:null}
   unifiedEnabled={unifiedEnabled}/>:null;
  return <div className="gv2 shell gv2-classic gv3-workspace" dir="ltr">
@@ -788,6 +788,18 @@ export default function V3Dashboard(){
      selectedPosition={selectedPosition} onPosition={setSelectedPosition}
      onDeposit={()=>void deposit()} onWithdraw={()=>{setRequestKind('profit');navigate('withdrawals',value);}} onReinvest={reinvest} onAccountWithdraw={singleCapital?()=>{setRequestKind('profit');navigate('withdrawals');}:undefined} onAccountReinvest={config?.unified?.accountReinvest?()=>navigate('positions','','reinvest'):undefined}
      onNetwork={()=>navigate('team')} onConnect={openWalletPicker} onWalletConnect={()=>void connect('walletconnect')}>
+     {view&&view.wallet.toLowerCase()===wallet.toLowerCase()&&<>
+      <V3ClaimsReadout key={config.address.toLowerCase()+':'+view.wallet.toLowerCase()} showRequestLimit={!view.portfolio}
+       verifiedLedger={view.ledger} manualReinvest={view.manualReinvest}/>
+      <div className="gv2-summary">
+       <div className="gv2-metric"><small>{V3_HOURLY_TEST?'One-hour test rate':'Daily test-rate tier'}</small><strong><DigitalValue value={String(view.dailyRateBps/100)} unit="%"/></strong><span>Per eligible cycle</span></div>
+       <div className="gv2-metric"><small>Personal accrued claims</small><strong><DigitalValue value={claims?show(claims.outstandingPersonal):'—'} unit="USDT"/></strong><span>{view.manualReinvest?'Based on recorded principal':'Includes personal compound earnings'}</span></div>
+       <div className="gv2-metric"><small>Vault test-token cash</small><strong><DigitalValue value={show(view.ledger.cash)} unit="USDT"/></strong><span>Includes cash reserved for requests</span></div>
+       <div className="gv2-metric"><small>Unfunded total obligations</small><strong><DigitalValue value={claims?show(claims.overallUnfundedLiability):'—'} unit="USDT"/></strong><span>Not guaranteed to be paid</span></div>
+      </div>
+     </>}
+     {config.unified?.portfolio&&wallet&&chain===97&&<V3LiveDeposits key={selectionScope+':'+wallet}
+      wallet={wallet} config={config} onHistory={()=>navigate('history')}/>}
      {portfolioTiming}
      <V3TradingDesk view={view}/>
     </V3ClassicOverview>}
@@ -815,13 +827,6 @@ export default function V3Dashboard(){
      {tab==='overview'&&<>
       {!view.portfolio&&<V3CycleCard view={view} busy={busy||reviewRequired||unifiedReadOnly} onCheckIn={checkIn} onPositions={()=>navigate('positions')} unifiedEnabled={unifiedEnabled}/>}
       {config.unified&&<V3UnifiedActivity view={view} busy={busy||reviewRequired} readOnly={unifiedReadOnly} onCheckIn={checkIn}/>}
-      {view.wallet.toLowerCase()===wallet.toLowerCase()&&<V3ClaimsReadout key={(config?.address??'').toLowerCase()+':'+view.wallet.toLowerCase()} showRequestLimit={!view.portfolio} verifiedLedger={view.ledger} manualReinvest={view.manualReinvest}/>}
-      <div className="gv2-summary">
-       <div className="gv2-metric"><small>{V3_HOURLY_TEST?'One-hour test rate':'Daily test-rate tier'}</small><strong><DigitalValue value={String(view.dailyRateBps/100)} unit="%"/></strong><span>Per eligible cycle</span></div>
-       <div className="gv2-metric"><small>Personal accrued claims</small><strong><DigitalValue value={claims?show(claims.outstandingPersonal):'—'} unit="USDT"/></strong><span>{view.manualReinvest?'Based on recorded principal':'Includes personal compound earnings'}</span></div>
-       <div className="gv2-metric"><small>Vault test-token cash</small><strong><DigitalValue value={show(view.ledger.cash)} unit="USDT"/></strong><span>Includes cash reserved for requests</span></div>
-       <div className="gv2-metric"><small>Unfunded total obligations</small><strong><DigitalValue value={claims?show(claims.overallUnfundedLiability):'—'} unit="USDT"/></strong><span>Not guaranteed to be paid</span></div>
-      </div>
       <div className="gv3-cycle-note"><CheckCircle2 size={16}/> Last confirmed check-in: {formatUtcTime(view.lastCheckIn)}.
        {!config.unified&&` ${due.length} positions due at the last verified block.`} Automatic posting needs an eligible check-in and a funded testnet keeper.</div>
      </>}

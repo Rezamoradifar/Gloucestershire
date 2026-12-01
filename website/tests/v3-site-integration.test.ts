@@ -73,6 +73,9 @@ describe('Global V3 testnet site: no unverified balances or automatic V2 migrati
   expect(dashboard).toContain("import './v2-signature-dashboard.css'");
   expect(dashboard).toContain('gv2-mobile-bottom');
   expect(dashboard).toMatch(/<V3ClaimsReadout[^>]+verifiedLedger=\{view\.ledger\}/);
+  const overview=dashboard.slice(dashboard.indexOf('<V3ClassicOverview'),dashboard.indexOf('</V3ClassicOverview>'));
+  expect(overview).toMatch(/<V3ClaimsReadout[\s\S]+Personal accrued claims[\s\S]+Vault test-token cash[\s\S]+<V3LiveDeposits/);
+  expect(file('v3-digital.css')).toMatch(/@media\(max-width:600px\)[\s\S]*?\.gv3-claims-readout \.gv3-claim-grid\{grid-template-columns:minmax\(0,1fr\)/);
   expect(dashboard).toContain('Test tokens only. No monetary value.');
   expect(dashboard).toContain('This test deposit locks principal for 90 days.');
   expect(dashboard).toContain("tab==='profile'&&<V3SeparateTestAccounts");

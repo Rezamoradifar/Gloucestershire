@@ -36,13 +36,13 @@ describe('V3 cycle eligibility presentation',()=>{
   const fresh=draw(false,'0');
   expect(fresh).toContain('Register V3 wallet');
   expect(fresh).toContain('Register with first deposit');
-  expect(fresh).not.toContain('Renew activity');
+  expect(fresh).not.toContain('Renew panel activity');
   const unfunded=draw(true,'9.99');
   expect(unfunded).toContain('Open deposit form');
   expect(unfunded).not.toContain('Register V3 wallet');
-  expect(unfunded).toContain('Activate account · Free');
-  expect(unfunded).not.toContain('Request sponsored on-chain activation');
-  expect(draw(true,'10')).toContain('Activate account · Free');
+  expect(unfunded).toContain('Activate panel · Free');
+  expect(unfunded).not.toContain('Activate earnings · Free');
+  expect(draw(true,'10')).toContain('Activate panel · Free');
   expect(draw(true,'0',true)).toMatch(/<button[^>]*disabled[^>]*>Open deposit form/);
  });
  it('keeps a free activity signature available when only contract writes are gated',()=>{
@@ -50,9 +50,9 @@ describe('V3 cycle eligibility presentation',()=>{
   const html=renderToStaticMarkup(<V3CycleCard view={{...base,portfolio:true,unifiedPage:null}}
    busy panelBusy={false} panelClient={{read:unused,activate:unused}} onPanelActivation={unused}
    onCheckIn={()=>{}} onPositions={()=>{}}/>);
-  expect(html).toMatch(/<button[^>]*class="gdp-sign-activity"[^>]*>Activate account · Free/);
+  expect(html).toMatch(/<button[^>]*class="gdp-sign-activity"[^>]*>Activate panel · Free/);
   expect(html).not.toMatch(/<button[^>]*class="gdp-sign-activity"[^>]*disabled/);
-  expect(html).toMatch(/<button[^>]*disabled[^>]*>Request sponsored on-chain renewal/);
+  expect(html).toMatch(/<button[^>]*disabled[^>]*>Renew earnings · Free/);
  });
  it('keeps the Pro tier visible after expiry and distinguishes both blockers for a due lot',()=>{
   const account={portfolio:true as const,tier:3,capital:parseEther('49000'),asOf:100000,lastCheckIn:1000,
@@ -83,22 +83,23 @@ describe('V3 cycle eligibility presentation',()=>{
   expect(html).toContain('aria-label="Contract activity countdown"');
   expect(html).toContain('23:43:16');
   expect(html).toContain('Check status · Free');
-  expect(html).toContain('Request sponsored on-chain renewal');
+  expect(html).toContain('Renew earnings · Free');
   expect(html).toContain('Starts with an active deposit');
   const expired=render({portfolio:true,unifiedPage:null,observedAtMs:Date.now()-86400000});
   expect(expired).toContain('00:00:00');
   expect(expired).toContain('Expired 1970-01-02 02:30:00 UTC');
  });
- it('offers the separately reviewed wallet-paid option only after a sponsor issue and outside cooldown',()=>{
+ it('opens the expired earnings section and offers support when a free renewal is declined',()=>{
   const draw=(sponsorIssue?:string,lastCheckIn=1000)=>renderToStaticMarkup(<V3CycleCard
-   view={{...base,lastCheckIn,portfolio:true,unifiedPage:null}} busy={false} sponsorIssue={sponsorIssue}
-   unifiedEnabled onWalletPaidCheckIn={()=>{}} onStatus={()=>{}} onCheckIn={()=>{}} onPositions={()=>{}}/>);
+   view={{...base,asOf:100000,eligible:false,lastCheckIn,portfolio:true,unifiedPage:null}} busy={false} sponsorIssue={sponsorIssue}
+   unifiedEnabled onSupport={()=>{}} onStatus={()=>{}} onCheckIn={()=>{}} onPositions={()=>{}}/>);
   const declined='The sponsor did not approve this renewal.';
-  expect(draw()).not.toContain('with tBNB fee');
-  expect(draw(declined,9000)).not.toContain('with tBNB fee');
+  expect(draw()).toMatch(/<details class="gdp-chain-activation" open="">/);
+  expect(draw()).not.toContain('Contact support about renewal');
   const html=draw(declined);
-  for(const text of [declined,'Check status · Free','Request sponsored on-chain renewal','Renew with tBNB fee'])
+  for(const text of [declined,'Check status · Free','Renew earnings · Free','Contact support about renewal'])
    expect(html).toContain(text);
+  expect(html).not.toContain('with tBNB fee');
  });
  it('derives the single-account hourly timer from its additions and labels partial coverage',()=>{
   const page={start:0,totalLots:2,lots:[

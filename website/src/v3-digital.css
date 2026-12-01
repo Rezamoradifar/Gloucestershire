@@ -37,10 +37,10 @@
  .gv3-clock-console{max-width:none;padding:14px}
  .gv3-digital--clock{--digit-height:42px}
  .gv3-digital--hero{--digit-height:31px}
- .gv3-claims-readout .gv3-claim-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .gv3-claims-readout .gv3-claim-grid{grid-template-columns:minmax(0,1fr);gap:8px}
  .gv3-claim-grid>div{padding:12px;gap:8px}
  .gv3-claim-grid .gv3-digital{--digit-height:23px;flex-wrap:wrap;gap:5px}
  .gv3-sync-line{gap:5px;font-size:10px}
 }
-@media(max-width:350px){.gv3-digital--clock{--digit-height:34px}.gv3-digital--hero{--digit-height:27px}.gv3-claims-readout .gv3-claim-grid{grid-template-columns:1fr}}
+@media(max-width:350px){.gv3-digital--clock{--digit-height:34px}.gv3-digital--hero{--digit-height:27px}}
 @media(prefers-reduced-motion:reduce){.gv3-digital-mark.colon{animation:none}.gv3-clock-progress span{transition:none}}

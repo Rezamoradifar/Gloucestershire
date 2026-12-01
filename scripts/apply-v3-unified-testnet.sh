@@ -105,6 +105,12 @@ apply_release() {
   digest=$(verify_proof) || return $?
   on_disk=$(sha256sum -- "$proof") || return $?
   [[ ${on_disk%% *} == "$digest" ]] || fail UNIFIED_PROOF_CHANGED
+  if [[ ${3:-} == --primary-site-only ]]; then
+    python3 scripts/v3-history-install.py probe /opt/globaldroptrade-api/current/server/v3-history-profiles.json domain portfolio || return $?
+    GLOBAL_V3_PRIMARY_SITE_ONLY=1 node scripts/publish-v3-single-capital-primary.mjs --install "$sha" "$digest" "$deployment_rpc" "${profile[@]}" || return $?
+    echo GLOBAL_LIVE_DEPOSITS_SITE_INSTALLED
+    return 0
+  fi
   # The proof above used an independent reader. Prefer the worker's BNB Chain
   # endpoint for the fresh pre- and post-build reads of that verified proof.
   publish+=("$digest" "$deployment_rpc")
@@ -184,7 +190,7 @@ install_with_available_storage() (
 
   # The primary portfolio installers measure their worker, API and site copies at
   # their destinations. The host only needs two entries to set up this private mount.
-  if [[ $3 == portfolio-test && ( ${5:-} == --primary || ${5:-} == --primary-with-commerce ) ]]; then
+  if [[ $3 == portfolio-test && ( ${5:-} == --primary || ${5:-} == --primary-with-commerce || ${5:-} == --primary-site-only ) ]]; then
     before_image=2002
     after_image=2000
   fi
@@ -216,6 +222,7 @@ install_with_available_storage() (
 
 main() {
   local sha=${1:-} checkout work arch runtime lock_dir
+  unset GLOBAL_V3_PRIMARY_SITE_ONLY
   [[ $(id -u) == 0 && $(hostname -s) == vps-luna-2585 ]] || fail UNIFIED_APPLY_WRONG_SERVER
   [[ $sha =~ ^[a-f0-9]{40}$ ]] || fail UNIFIED_APPLY_EXPECTED_PINNED_SHA
   case "$#:${2:-}:${3:-}" in
@@ -227,7 +234,7 @@ main() {
         [[ -s $deployment_proof && ! -L $deployment_proof ]] || fail SINGLE_CAPITAL_VERIFIED_DEPLOYMENT_REQUIRED
       fi
       ;;
-    2:--daily-capital:|3:--daily-capital:--deploy-testnet|2:--referral-profit:|3:--referral-profit:--deploy-testnet|3:--referral-profit:--primary|2:--manual-reinvest:|3:--manual-reinvest:--deploy-testnet|3:--manual-reinvest:--primary|2:--upline-rates:|3:--upline-rates:--deploy-testnet|3:--upline-rates:--primary|2:--account-reinvest:|3:--account-reinvest:--deploy-testnet|3:--account-reinvest:--primary|3:--account-reinvest:--primary-with-commerce|2:--portfolio:|3:--portfolio:--deploy-testnet|3:--portfolio:--primary|3:--portfolio:--primary-with-commerce|2:--plan-portfolio:|3:--plan-portfolio:--deploy-testnet)
+    2:--daily-capital:|3:--daily-capital:--deploy-testnet|2:--referral-profit:|3:--referral-profit:--deploy-testnet|3:--referral-profit:--primary|2:--manual-reinvest:|3:--manual-reinvest:--deploy-testnet|3:--manual-reinvest:--primary|2:--upline-rates:|3:--upline-rates:--deploy-testnet|3:--upline-rates:--primary|2:--account-reinvest:|3:--account-reinvest:--deploy-testnet|3:--account-reinvest:--primary|3:--account-reinvest:--primary-with-commerce|2:--portfolio:|3:--portfolio:--deploy-testnet|3:--portfolio:--primary|3:--portfolio:--primary-with-commerce|3:--portfolio:--primary-site-only|2:--plan-portfolio:|3:--plan-portfolio:--deploy-testnet)
       route_name=${2#--}-test
       deployment_proof=/var/lib/globaldroptrade/v3-${2#--}-testnet/deployment-proof.json
       if [[ ${3:-} != --deploy-testnet ]]; then
