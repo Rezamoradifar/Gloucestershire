@@ -47,36 +47,49 @@ download "$release" start-v3-unified-release.sh 2f91eb8aaacf226e4641f408a1f8265f
 download "$helper_rev" v10-keeper-setup.html d67b9d1390be0590fb921aeef60015cf9ce644933765d61ddd2e9a381363480c "$work/setup.html"
 
 cd "$worker"
-proof_report=$("$node" scripts/deploy-v3-unified-isolated.mjs --verify-existing https://bsc-testnet-rpc.publicnode.com --server-policy)
-python3 - "$state" "$release" "$proof_report" <<'PY'
-import hashlib
-import json
-import os
-from pathlib import Path
-import stat
-import sys
+# Workers are installed with npm --omit=dev. Import only the read-only verifier.
+"$node" --input-type=module - "$state" "$release" <<'JS'
+import {closeSync, constants, fstatSync, openSync, readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {join} from 'node:path';
+import {verifyUnifiedRelease} from './scripts/verify-v3-unified-release.mjs';
+import {SERVER_POLICY_PROFILE, UNIFIED_DEPLOYER} from './scripts/v3-unified-release-pins.mjs';
+import {withUnifiedReadRpc} from './scripts/v3-unified-verification-rpc.mjs';
 
-root, revision, report = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+const [state, revision] = process.argv.slice(2);
+function readPrivate(name) {
+  const fd = openSync(join(state, name), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.uid !== process.geteuid() || (info.mode & 0o077) !== 0 || info.size < 1 || info.size > 65536) {
+      throw Error('V10_KEEPER_SETUP_PRIVATE_STATE_INVALID');
+    }
+    return readFileSync(fd);
+  } finally { closeSync(fd); }
+}
 
-def read(name):
-    with os.fdopen(os.open(root / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
-        info = os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077 or not 1 <= info.st_size <= 65536:
-            raise SystemExit('V10_KEEPER_SETUP_PRIVATE_STATE_INVALID')
-        return stream.read()
-
-raw = read('deployment-proof.json')
-proof = json.loads(raw)
-ready = json.loads(read('worker-ready.json'))
-digest = hashlib.sha256(raw).hexdigest()
-if not (report == 'UNIFIED_DEPLOYMENT_PROOF_SHA256=' + digest and
-        proof['chainId'] == ready['chainId'] == 97 and
-        proof['vault'] == ready['vault'] == '0x1177E8725b8F233F5dAB6D60c0393dC49938eAF7' and
-        proof['manager'] == '0x5bC282A45A8a1d7D9b915f04fC1D4031156d7632' and
-        ready['operator'] == '0x56c539aC8b96904723187F71D4c6C5003722eba9' and
-        ready['proofSha256'] == digest and ready['sourceSha'] == revision):
-    raise SystemExit('V10_KEEPER_SETUP_TARGET_MISMATCH')
-PY
+try {
+  const raw = readPrivate('deployment-proof.json');
+  const proof = JSON.parse(raw);
+  const ready = JSON.parse(readPrivate('worker-ready.json'));
+  const digest = createHash('sha256').update(raw).digest('hex');
+  const vault = '0x1177E8725b8F233F5dAB6D60c0393dC49938eAF7';
+  if (proof.chainId !== 97 || ready.chainId !== 97 || proof.vault !== vault || ready.vault !== vault ||
+      proof.manager !== '0x5bC282A45A8a1d7D9b915f04fC1D4031156d7632' ||
+      ready.operator !== '0x56c539aC8b96904723187F71D4c6C5003722eba9' ||
+      ready.proofSha256 !== digest || ready.sourceSha !== revision) {
+    throw Error('V10_KEEPER_SETUP_TARGET_MISMATCH');
+  }
+  await withUnifiedReadRpc('https://bsc-testnet-rpc.publicnode.com', 'existing-proof', provider =>
+    verifyUnifiedRelease(provider, proof, UNIFIED_DEPLOYER, SERVER_POLICY_PROFILE));
+  console.log('V10_KEEPER_SETUP_PROOF_VERIFIED');
+} catch (error) {
+  const code = error?.message;
+  console.error(/^(?:V10_KEEPER_SETUP_|UNIFIED_)[A-Z0-9_]{1,100}$/.test(code)
+    ? code : 'V10_KEEPER_SETUP_PROOF_CHECK_FAILED');
+  process.exitCode = 1;
+}
+JS
 
 check_keeper() {
   timeout 45 "$node" --input-type=module <<'JS'
