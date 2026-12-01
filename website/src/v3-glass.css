@@ -256,3 +256,13 @@
  .gv3-workspace .gdp-clock {padding:14px 16px}
  .gv3-workspace .gdp-timing-actions {row-gap:10px}
 }
+
+.gv3-workspace .gdp-activity-clock>small,.gv3-workspace .gdp-panel-earnings small {display:block}
+.gv3-workspace.gv2-classic .gdp-clock .gdp-sign-activity {margin:8px 0;background:var(--glass-accent);color:var(--glass-on-accent)}
+.gv3-workspace .gdp-panel-earnings {grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.gv3-workspace .gdp-panel-earnings strong {display:block;margin:7px 0;color:var(--glass-ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.gv3-workspace .gdp-panel-earnings>div+div {border-inline-start:1px solid var(--glass-line);padding-inline-start:18px}
+@media(max-width:550px){
+ .gv3-workspace .gdp-panel-earnings {grid-template-columns:minmax(0,1fr);gap:12px}
+ .gv3-workspace .gdp-panel-earnings>div+div {border-inline-start:0;padding-inline-start:0;border-top:1px solid var(--glass-line);padding-top:12px}
+}

@@ -60,6 +60,7 @@ import V3ManagerVipPanel from './V3ManagerVipPanel';
 import {sendManagerChange,type MemberChange} from './v3-manager-vip';
 import {V3SupportTickets,V3Announcements,V3Notifications,NotificationBell} from './V3Community';
 import {portfolioSupport} from './v3-support';
+import {portfolioActivity} from './v3-panel-activity';
 import {readReferralInvite,reviewReferralForDeposit} from './referral-invite';
 import {parseV3Amount as amount,v3WithdrawalFee,type V3WithdrawalKind} from './v3-withdrawal-form';
 import './v2-dashboard.css';
@@ -138,6 +139,8 @@ export default function V3Dashboard(){
  const [adminSection,setAdminSection]=useState<AdminSection>('settlements');
  const support=useMemo(()=>config?.unified?.portfolio?portfolioSupport(config.address,wallet,{token:''}):null,
   [config,wallet,walletSession.version]);
+ const panelClient=useMemo(()=>support&&config&&wallet&&chain===97?portfolioActivity(config.address,wallet,support.request):null,
+  [support,config,wallet,chain]);
  const [selectedItem,setSelectedItem]=useState<{id:string;scope:string}|null>(null);
  const selectionScope=[walletSession.version,config?.address].join('/');
  const selection=selectedItem?.scope===selectionScope?selectedItem.id:undefined;
@@ -692,7 +695,18 @@ export default function V3Dashboard(){
   {transactionProgress&&<p className="gv2-message" role="status">{busy?'Current step: ':'Last step: '}{v3TransactionProgressText(transactionProgress)}{' '}
    {transactionProgress.hash&&<a href={V3_EXPLORER+'/tx/'+transactionProgress.hash} target="_blank" rel="noreferrer">View transaction <ExternalLink size={14}/></a>}</p>}
  </>;
- const portfolioTiming=view?.portfolio?<V3CycleCard key={reviewKey} view={view} busy={busy||reviewRequired||unifiedReadOnly}
+ async function activatePanel(valid:()=>boolean){
+  if(!panelClient||inFlight.current||walletVersion.current!==walletSession.version)throw Error('Wallet is busy or has changed. Please try again.');
+  const version=walletSession.version;
+  const sameWallet=()=>valid()&&walletVersion.current===version;
+  inFlight.current=true;setBusy(true);
+  try{
+   const receipt=await panelClient.activate(sameWallet);
+   if(sameWallet())void refresh(true);
+   return receipt;
+  }finally{inFlight.current=false;setBusy(false);}
+ }
+ const portfolioTiming=view?.portfolio?<V3CycleCard key={selectionScope+wallet} view={view} busy={busy||reviewRequired||unifiedReadOnly} panelClient={panelClient} onPanelActivation={activatePanel}
   onSupport={()=>navigate('tickets')} onStatus={()=>refresh()} checking={loading} onCheckIn={checkIn} onPositions={()=>navigate('positions')}
   registrationForm={registrationForm} onDeposit={()=>navigate('positions',value,'deposit')}
   sponsorIssue={renewalIssue} onWalletPaidCheckIn={()=>void checkInUnified(true)}

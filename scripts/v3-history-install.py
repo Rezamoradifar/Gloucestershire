@@ -115,8 +115,24 @@ def check_route(profiles, endpoint, required='optional'):
             if expected == 401 and ('items' in data or not data.get('error')):
                 raise ValueError('V3_SUPPORT_WORKSPACE_NOT_READY')
 
+    def check_activity(proof):
+        vault = proof['vault'].lower()
+        wallet = proof['manager']
+        url = f'{base}/api/v3/community/{vault}/activity/status?wallet={wallet}'
+        raw = subprocess.check_output(['curl', '-fsS', '--noproxy', '*', '--max-time', '15', *transport, url])
+        value = json.loads(raw)
+        checked, started, until = (value.get(field) for field in ('checkedAt', 'activatedAt', 'activeUntil'))
+        if not (value.get('version') == 1 and value.get('chainId') == 97 and
+                str(value.get('vault')).lower() == vault and str(value.get('wallet')).lower() == wallet.lower() and
+                {'activatedAt', 'activeUntil'} <= value.keys() and type(checked) is int and checked > 0 and
+                ((started is None and until is None) or
+                 (type(started) is int and 0 < started <= checked and until == started + 86400)) and
+                value.get('active') is (until is not None and checked < until)):
+            raise ValueError('V3_PANEL_ACTIVITY_NOT_READY')
+
     for proof in profiles:
         check_support(proof)
+        check_activity(proof)
         if proof.get('keeper'):
             check_automation(base, transport, proof)
         result = read('member-history', proof)
@@ -164,5 +180,5 @@ if __name__ == '__main__':
         else:
             raise ValueError('V3_HISTORY_INSTALL_ARGUMENTS_INVALID')
     except (OSError, ValueError, AttributeError, TypeError, subprocess.SubprocessError) as exc:
-        print(str(exc) if str(exc).startswith(('V3_HISTORY_', 'V3_SUPPORT_')) else 'V3_HISTORY_INSTALL_CHECK_FAILED', file=sys.stderr)
+        print(str(exc) if str(exc).startswith(('V3_HISTORY_', 'V3_SUPPORT_', 'V3_PANEL_ACTIVITY_')) else 'V3_HISTORY_INSTALL_CHECK_FAILED', file=sys.stderr)
         sys.exit(1)

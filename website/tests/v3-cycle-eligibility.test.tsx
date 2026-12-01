@@ -5,9 +5,9 @@ import V3CycleCard from '../src/V3CycleCard';
 import {V3_HOURLY_TEST} from '../src/v3-site-config';
 import type {V3Snapshot} from '../src/v3-chain';
 
-const base={asOf:10000,lastCheckIn:9000,eligible:true,registered:true,suspended:false,paused:false,
+const base={block:321,asOf:10000,lastCheckIn:9000,eligible:true,registered:true,suspended:false,paused:false,
  capital:parseEther('1000'),vipKyc:false,dailyRateBps:70,
- positions:[{principal:parseEther('1000'),compoundedBasis:0n,lastAccruedAt:9000}]} as V3Snapshot;
+ positions:[{principal:parseEther('1000'),availableProfit:parseEther('2.5'),compoundedBasis:0n,lastAccruedAt:9000}]} as V3Snapshot;
 const render=(overrides:Partial<V3Snapshot>={})=>renderToStaticMarkup(<V3CycleCard
  view={{...base,...overrides}} busy={false} onCheckIn={()=>{}} onPositions={()=>{}}/>);
 
@@ -40,7 +40,8 @@ describe('V3 cycle eligibility presentation',()=>{
   const unfunded=draw(true,'9.99');
   expect(unfunded).toContain('Open deposit form');
   expect(unfunded).not.toContain('Register V3 wallet');
-  expect(unfunded).not.toContain('Activate account · Free');
+  expect(unfunded).toContain('Activate account · Free');
+  expect(unfunded).not.toContain('Request sponsored on-chain activation');
   expect(draw(true,'10')).toContain('Activate account · Free');
   expect(draw(true,'0',true)).toMatch(/<button[^>]*disabled[^>]*>Open deposit form/);
  });
@@ -69,13 +70,14 @@ describe('V3 cycle eligibility presentation',()=>{
  it('preserves elapsed time across a remount and separates free reads from renewal',()=>{
   const html=render({portfolio:true,unifiedPage:null,observedAtMs:Date.now()-4000});
   expect(html).toContain('aria-label="Earnings countdown"');
-  expect(html).toContain('aria-label="Activity countdown"');
-  expect(html).toContain('aria-label="23:43:16"');
+  expect(html).toContain('aria-label="Panel activity countdown"');
+  expect(html).toContain('aria-label="Contract activity countdown"');
+  expect(html).toContain('23:43:16');
   expect(html).toContain('Check status · Free');
-  expect(html).toContain('Renew activity · Free');
+  expect(html).toContain('Request sponsored on-chain renewal');
   expect(html).toContain('Starts with an active deposit');
   const expired=render({portfolio:true,unifiedPage:null,observedAtMs:Date.now()-86400000});
-  expect(expired).toContain('aria-label="00:00:00"');
+  expect(expired).toContain('00:00:00');
   expect(expired).toContain('Expired 1970-01-02 02:30:00 UTC');
  });
  it('offers the separately reviewed wallet-paid option only after a sponsor issue and outside cooldown',()=>{
@@ -86,7 +88,7 @@ describe('V3 cycle eligibility presentation',()=>{
   expect(draw()).not.toContain('with tBNB fee');
   expect(draw(declined,9000)).not.toContain('with tBNB fee');
   const html=draw(declined);
-  for(const text of [declined,'Check status · Free','Renew activity · Free','Renew with tBNB fee'])
+  for(const text of [declined,'Check status · Free','Request sponsored on-chain renewal','Renew with tBNB fee'])
    expect(html).toContain(text);
  });
  it('derives the single-account hourly timer from its additions and labels partial coverage',()=>{

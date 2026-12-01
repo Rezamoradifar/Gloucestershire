@@ -74,7 +74,7 @@ community_hash(){
 community_target=$(community_hash .)
 community_before=$(community_hash "$commerce_previous")
 case "$community_before" in
- "$community_target"|0c8b5d1eb97c6761f51acfe191b4ad6533982721|missing|76de3615106767056c040290b939c5f74ca1ef9a|b5a980ce6dfc15fdacdc44f385b162f6b5ce9276|4fa182b9f06c348824335cb838b535b8d4ff81e1) ;;
+ "$community_target"|753e0e20b9a155e82b1b026c8c6ab020af02d677|0c8b5d1eb97c6761f51acfe191b4ad6533982721|missing|76de3615106767056c040290b939c5f74ca1ef9a|b5a980ce6dfc15fdacdc44f385b162f6b5ce9276|4fa182b9f06c348824335cb838b535b8d4ff81e1) ;;
  *) echo COMMERCE_LIVE_SUPPORT_VERSION_REVIEW_REQUIRED; exit 1 ;;
 esac
 commerce_target=$(commerce_fingerprint .)

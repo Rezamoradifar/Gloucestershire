@@ -82,6 +82,10 @@ while [[ $# -gt 0 ]]; do
  shift
 done
 case "$url" in
+ */api/v3/community/*/activity/status*)
+   part="${{url#*/api/v3/community/}}"; vault="${{part%%/*}}"; wallet="${{url##*wallet=}}"
+   if [[ -f "{root}/wrong-activity" ]]; then wallet="$vault"; fi
+   printf '{{"chainId":97,"version":1,"vault":"%s","wallet":"%s","active":false,"activatedAt":null,"activeUntil":null,"checkedAt":1700000000}}' "$vault" "$wallet" ;;
  */api/v3/community/*)
    part="${{url#*/api/v3/community/}}"; vault="${{part%%/*}}"
    if [[ -f "{root}/wrong-support" ]]; then echo missing; echo 404
@@ -152,6 +156,10 @@ esac''',
     assert (root / 'restarts').read_text().count('restart') == 1
     assert (current / 'node_modules/sentinel').read_text() == 'preserved dependency'
     assert (current / 'unrelated-code').read_text() == 'preserved'
+    (current/'server/community.mjs').write_bytes(historical_blob('753e0e20b9a155e82b1b026c8c6ab020af02d677'))
+    activity_upgrade = run('--install')
+    assert activity_upgrade.returncode == 0, activity_upgrade.stdout + activity_upgrade.stderr
+    assert (current/'server/community.mjs').read_bytes() == (repo/'server/community.mjs').read_bytes()
     v8 = history_state/'v3-plan-portfolio-testnet/deployment-proof.json'
     v8.parent.mkdir()
     v8.write_text(json.dumps(proof8))
@@ -265,11 +273,12 @@ esac''',
     (root/'wrong-history').unlink()
     for marker, message in [('wrong-log-page','V3_HISTORY_EVENT_PAGE_INVALID'),
                             ('wrong-withdrawals','V3_HISTORY_WITHDRAWAL_PAGE_INVALID'),
-                            ('wrong-support','V3_SUPPORT_WORKSPACE_NOT_READY')]:
+                            ('wrong-support','V3_SUPPORT_WORKSPACE_NOT_READY'),
+                            ('wrong-activity','V3_PANEL_ACTIVITY_NOT_READY')]:
         (root/marker).touch()
         failed_page = run('--install')
         assert failed_page.returncode != 0 and current.resolve() == previous
-        assert message in failed_page.stderr and not dropin.exists()
+        assert message in failed_page.stderr and not dropin.exists(), (marker, failed_page.stderr, failed_page.stdout)
         (root/marker).unlink()
     v7.chmod(0o644)
     unsafe_history=run('--check')

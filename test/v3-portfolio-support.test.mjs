@@ -117,3 +117,62 @@ test('the portfolio API isolates sessions, threads and announcements by vault an
   await assert.rejects(createCommunity({prefix:'/api/v3/community/'+unknown+'/',contract:vault,chainId:97,file:''}));
  }finally{if(server?.listening)await stop();reader.close();await rm(directory,{force:true,recursive:true});}
 });
+
+test('signed panel activation persists for 24 hours and cannot authenticate tickets or credit funds',async()=>{
+ const directory=await mkdtemp(path.join(tmpdir(),'panel-activity-'));
+ const member=Wallet.createRandom(),other=Wallet.createRandom();
+ const a='0x'+'1'.repeat(40),b='0x'+'2'.repeat(40);
+ const origin='https://globaldroptrade.com';
+ const reader={supportAuthority:vault=>[a,b].includes(vault)?()=>{throw Error('Activity must not read manager privileges.');}:null};
+ let now=Date.now(),server,base;
+ async function start(){
+  server=createApiServer({publicConfig:{chainId:97}},{memberHistory:reader,
+   portfolioCommunity:createPortfolioCommunity(reader,{directory,origin,now:()=>now,telegram:null})});
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  base='http://127.0.0.1:'+server.address().port+'/api/v3/community/';
+ }
+ async function stop(){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+ async function call(vault,route,body,senderOrigin=origin){
+  const res=await fetch(base+vault+'/'+route,{method:body?'POST':'GET',
+   headers:{Origin:senderOrigin,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  return {code:res.status,...await res.json()};
+ }
+ const status=(vault=a,wallet=member.address)=>call(vault,'activity/status?wallet='+wallet);
+ async function approval(route='activity/challenge'){
+  const c=await call(a,route,{wallet:member.address});
+  assert.equal(c.code,200);
+  return {nonce:c.nonce,signature:await member.signMessage(c.message)};
+ }
+ try{
+  await start();
+  assert.equal((await status()).activatedAt,null);
+  assert.equal((await call(a,'activity/challenge',{wallet:member.address},'https://elsewhere.example')).code,403);
+  const support=await approval('challenge');
+  assert.equal((await call(a,'activity/activate',support)).code,401);
+  assert.equal((await call(a,'session',support)).code,200);
+  const signed=await approval();
+  assert.equal((await call(b,'activity/activate',signed)).code,401);
+  assert.equal((await call(a,'session',signed)).code,401);
+  const wrongSigner={...signed,signature:await other.signMessage('unrelated message')};
+  assert.equal((await call(a,'activity/activate',wrongSigner)).code,401);
+  const duplicates=await Promise.all([call(a,'activity/activate',signed),call(a,'activity/activate',signed)]);
+  assert.deepEqual(duplicates.map(x=>x.code).sort(),[200,401]);
+  const first=duplicates.find(x=>x.code===200);
+  assert.equal(first.active,true);assert.equal(first.activeUntil,Math.floor(now/1000)+86400);
+  assert.equal(first.token,undefined);assert.equal(first.wallet,member.address);
+  assert.equal((await call(a,'tickets?admin=1')).code,401);
+  assert.equal((await status(b)).active,false);assert.equal((await status(a,other.address)).active,false);
+  now+=120000;
+  assert.equal((await call(a,'activity/activate',await approval())).activeUntil,first.activeUntil);
+  await stop();await start();
+  assert.equal((await status()).activeUntil,first.activeUntil);
+  assert.equal((await call(a,'activity/activate',signed)).code,401);
+  const expired=await approval();now+=300000;
+  assert.equal((await call(a,'activity/activate',expired)).code,401);
+  now=first.activeUntil*1000;
+  assert.equal((await status()).active,false);
+  const renewed=await call(a,'activity/activate',await approval());
+  assert.equal(renewed.activeUntil,first.activeUntil+86400);
+  assert.equal(renewed.active,true);
+ }finally{if(server?.listening)await stop();await rm(directory,{force:true,recursive:true});}
+});
