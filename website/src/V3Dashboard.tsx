@@ -27,6 +27,7 @@ import V3CycleCard from './V3CycleCard';
 import V3UnifiedActivity from './V3UnifiedActivity';
 import V3SeparateTestAccounts from './V3SeparateTestAccounts';
 import {sendV3UnifiedCheckIn} from './v3-unified-checkin';
+import {SponsorUnavailable} from './v3-sponsored-checkin';
 import V3NetworkPanel from './V3NetworkPanel';
 import V3TeamDirectory from './V3TeamDirectory';
 import {isUnifiedNetworkAction,sendUnifiedNetworkAction,networkActionTarget} from './v3-unified-network';
@@ -44,6 +45,8 @@ import {prepareUnifiedPageAction,unifiedWithdrawalWindow,type UnifiedPositionPag
 import V3ClassicOverview from './V3ClassicOverview';
 import {V3TransactionReview,useV3TransactionReview} from './V3TransactionReview';
 import V3HistoryPanel from './V3HistoryPanel';
+import V3KeeperStatus from './V3KeeperStatus';
+import V3PayoutReceipt from './V3PayoutReceipt';
 import V3WithdrawalHistory from './V3WithdrawalHistory';
 import {linkedMemberTab} from './site-route';
 import ThemeSwitch from './ThemeSwitch';
@@ -57,6 +60,7 @@ import V3ManagerVipPanel from './V3ManagerVipPanel';
 import {sendManagerChange,type MemberChange} from './v3-manager-vip';
 import {V3SupportTickets,V3Announcements,V3Notifications,NotificationBell} from './V3Community';
 import {portfolioSupport} from './v3-support';
+import {portfolioActivity} from './v3-panel-activity';
 import {readReferralInvite,reviewReferralForDeposit} from './referral-invite';
 import {parseV3Amount as amount,v3WithdrawalFee,type V3WithdrawalKind} from './v3-withdrawal-form';
 import './v2-dashboard.css';
@@ -107,6 +111,7 @@ export default function V3Dashboard(){
  const [connecting,setConnecting]=useState(false),[loading,setLoading]=useState(false);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[readError,setReadError]=useState(''),[notice,setNotice]=useState('');
  const [txHash,setTxHash]=useState(''),[view,setView]=useState<V3Snapshot|null>(null);
+ const [sponsorIssue,setSponsorIssue]=useState<{scope:string;lastCheckIn:number;message:string}|null>(null);
  const [transactionProgress,setTransactionProgress]=useState<V3TransactionProgress|null>(null);
  const [reviewRequired,setReviewRequired]=useState(false);
  const [reviewDetail,setReviewDetail]=useState<{message:string;hash?:string}|null>(null);
@@ -117,7 +122,7 @@ export default function V3Dashboard(){
  const diagnosticVersion=useRef(0);
  const [value,setValue]=useState(''),[selectedPosition,setSelectedPosition]=useState('0');
  const [withdrawalAmount,setWithdrawalAmount]=useState('');
- const [accountTarget,setAccountTarget]=useState<'withdraw'|'reinvest'|null>(null);
+ const [accountTarget,setAccountTarget]=useState<'withdraw'|'reinvest'|'deposit'|null>(null);
  const [referrer,setReferrer]=useState(()=>{
   const invite=readReferralInvite(typeof window==='undefined'?'':window.location.search);
   return invite.status==='valid'?invite.address:'';
@@ -134,6 +139,8 @@ export default function V3Dashboard(){
  const [adminSection,setAdminSection]=useState<AdminSection>('settlements');
  const support=useMemo(()=>config?.unified?.portfolio?portfolioSupport(config.address,wallet,{token:''}):null,
   [config,wallet,walletSession.version]);
+ const panelClient=useMemo(()=>support&&config&&wallet&&chain===97?portfolioActivity(config.address,wallet,support.request):null,
+  [support,config,wallet,chain]);
  const [selectedItem,setSelectedItem]=useState<{id:string;scope:string}|null>(null);
  const selectionScope=[walletSession.version,config?.address].join('/');
  const selection=selectedItem?.scope===selectionScope?selectedItem.id:undefined;
@@ -190,9 +197,9 @@ export default function V3Dashboard(){
    if(selection&&selection.provider===next.provider&&selection.chain===next.chain&&selection.wallet===next.wallet&&selection.error===next.error)return;
    selection=next;confirmedBlock.current=0;
    const version=++walletVersion.current;
-   finishReview(false);
+   finishReview(false);setSponsorIssue(null);
    diagnosticVersion.current++;setWalletDiagnostic(null);setDiagnosing(false);
-   revision.current++;setView(null);setReadError('');setError('');setNotice('');setTxHash('');
+   revision.current++;setView(null);setReadError('');setError('');setNotice('');setTxHash('');setAccountTarget(null);
    setBranchPage(0);setGroupPage(0);setLoading(Boolean(next.wallet));
    setWalletSession({...next,version});
   };
@@ -228,8 +235,9 @@ export default function V3Dashboard(){
  const withdrawalCoverage=tab==='withdrawals'||(tab==='positions'&&singleCapital&&(requestKind==='profit'||requestKind==='principal'));
  useEffect(()=>{
   if(tab!=='positions'||!accountTarget||view?.wallet.toLowerCase()!==wallet.toLowerCase())return;
-  const heading=document.getElementById(accountTarget==='withdraw'?'account-withdraw-heading':'account-earnings-title');
-  if(heading){heading.focus();heading.scrollIntoView({block:'start'});setAccountTarget(null);}
+  const targets={withdraw:'account-withdraw-heading',reinvest:'account-earnings-title',deposit:'v3-deposit'};
+  const field=document.getElementById(targets[accountTarget]);
+  if(field){field.focus({preventScroll:true});field.scrollIntoView({block:accountTarget==='deposit'?'center':'start'});setAccountTarget(null);}
  },[tab,accountTarget,view,wallet]);
  const refresh=useCallback(async(background=false)=>{
   const provider=walletSession.provider;
@@ -240,7 +248,13 @@ export default function V3Dashboard(){
   if(!background)setLoading(true);
   try{
    const result=await readV3Snapshot(provider,wallet,config,tab==='team'?{branches:branchPage,groups:groupPage}:null,unifiedPageStart,withdrawalCoverage,confirmedBlock.current);
-   if(id===revision.current&&getWalletProvider()===provider){setView(result);setReadError('');}
+   if(id===revision.current&&getWalletProvider()===provider){
+    confirmedBlock.current=Math.max(confirmedBlock.current,result.block);
+    setView(previous=>previous?.hash===result.hash&&previous.wallet===result.wallet
+     ?{...result,observedAtMs:previous.observedAtMs??result.observedAtMs}:result);
+    setReadError('');
+    return result.block;
+   }
   }catch(e){
    if(id===revision.current){
     if(!background)setView(null);
@@ -314,7 +328,10 @@ export default function V3Dashboard(){
   if(pendingReviewGate()){setError('Check your wallet transaction history before trying again.');return false;}
   if(!config.unified)return window.confirm('BNB TESTNET ONLY\n\n'+description+'\nV3 contract: '+config.address);
   const provider=getWalletProvider(),version=walletVersion.current;
-  if(!provider||provider!==walletSession.provider||version!==walletSession.version||chain!==97||!wallet||unifiedReadOnly)return false;
+  if(!provider||provider!==walletSession.provider||version!==walletSession.version||chain!==97||!wallet||unifiedReadOnly){
+   setError('The verified wallet connection is unavailable. Reconnect on BNB Testnet to review this transaction.');
+   return false;
+  }
   if(!await openReview({title,description,wallet,contract:target??config.address}))return false;
   if(walletVersion.current!==version||provider!==getWalletProvider()){
    setError('The wallet connection changed. Review the transaction again.');
@@ -345,7 +362,15 @@ export default function V3Dashboard(){
   inFlight.current=true;setBusy(true);setError('');setTransactionProgress(null);setNotice(action.kind==='register'?'Checking registration…':'Confirm the V3 TESTNET transaction in your connected wallet…');setTxHash('');
   const tracker=new V3PersistentTransactionTracker(reviewScope!);
   let progressHash:string|undefined;
-  const report=(detail:V3TransactionProgress)=>{tracker.record(detail);if(detail.step==='wallet_request')progressHash=undefined;if(detail.hash)progressHash=detail.hash;setTransactionProgress(detail);};
+  const report=(detail:V3TransactionProgress)=>{
+   tracker.record(detail);
+   if(currentReviewKey.current!==reviewKey)return;
+   if(detail.step==='confirmed'&&detail.blockNumber)
+    confirmedBlock.current=Math.max(confirmedBlock.current,detail.blockNumber);
+   if(detail.step==='wallet_request')progressHash=undefined;
+   if(detail.hash)progressHash=detail.hash;
+   setTransactionProgress(detail);
+  };
   try{
    let hash:string;
    if(memberChange){
@@ -359,13 +384,19 @@ export default function V3Dashboard(){
    }else if(action.kind!=='fundWithdrawal'&&action.kind!=='cancelWithdrawal'&&action.kind!=='fundPlanReserve'&&action.kind!=='requestAccountWithdrawal'){
     hash=await sendV3Action(p,wallet,action,config,trackedAction?report:undefined);
    }else throw Error('Select the verified unified withdrawal profile.');
-   tracker.complete();setTxHash(hash);
+   tracker.complete();
+   if(currentReviewKey.current!==reviewKey)return;
+   setTxHash(hash);
    if(['requestProfit','requestReferral','requestNetworkReward','requestPrincipal','requestAccountWithdrawal'].includes(action.kind)){
     setWithdrawalAmount('');setValue('');setNotice('Withdrawal requested. Manager approval and funding are pending.');
-   }else setNotice('V3 TESTNET action confirmed on-chain.');
+   }else setNotice(action.kind==='register'?'Wallet registration confirmed on BNB Testnet.':'V3 TESTNET action confirmed on-chain.');
    if(operatorAccess)setQueueVersion(n=>n+1);await refresh();
-  }catch(e){const message=e instanceof Error?e.message:'V3 action not confirmed.';setNotice('');setError(message);
-   if(trackedAction&&tracker.needsReview(message)){showPendingReview(reviewScope,{message,hash:progressHash});}}
+  }catch(e){const message=e instanceof Error?e.message:'V3 action not confirmed.';
+   const needsReview=trackedAction&&tracker.needsReview(message);
+   if(currentReviewKey.current===reviewKey){
+    setNotice('');setError(message);
+    if(needsReview)showPendingReview(reviewScope,{message,hash:progressHash});
+   }}
   finally{inFlight.current=false;setBusy(false);}
  }
  async function deposit(){
@@ -464,27 +495,48 @@ export default function V3Dashboard(){
  }
  const claims=view?v3PrepareUserClaims(view.ledger):null;
  const due=view?.positions.filter(p=>(!config?.unified||!p.fromReinvestment)&&p.principal>0n&&view.asOf>=p.lastAccruedAt+V3_PERIOD_SECONDS).slice(0,20).map(p=>p.id)??[];
- async function checkInUnified(){
+ const renewalIssue=sponsorIssue&&sponsorIssue.scope===reviewKey&&sponsorIssue.lastCheckIn===view?.lastCheckIn?sponsorIssue.message:undefined;
+ async function checkInUnified(payWithWallet=false){
   if(busy||inFlight.current)return;
   if(unifiedReadOnly){setError('The unified testnet preview is read-only.');return;}
   if(!wallet||!config?.unified||chain!==97||!view){setError('Connect and verify your BNB Testnet account.');return;}
   if(pendingReviewGate()){setError('Check your wallet transaction history before trying again.');return;}
   if(!view.registered||view.suspended||view.paused){setError('This test account cannot check in.');return;}
-  if(view.gasWei===0n){setError('This wallet needs tBNB on BNB Testnet (97) to sign its check-in.');return;}
-  if(!await confirmAction('Review check-in','Record your account activity? This requires a wallet transaction and testnet gas. It does not credit or transfer profit.'))return;
+  if(payWithWallet&&!renewalIssue)return;
+  const sponsored=config.unified.portfolio===true&&!payWithWallet;
+  if(!sponsored&&view.gasWei===0n){setError('This wallet needs tBNB for a wallet-paid renewal.');return;}
+  if(!await confirmAction(sponsored?'Review sponsored renewal':'Review wallet-paid renewal',sponsored
+   ?'Renew the 24-hour activity window if a sponsor covers the network fee? Your wallet pays zero.'
+   :'Your wallet will pay the network fee in tBNB for this 24-hour check-in. Review the fee in your wallet before confirming.'))return;
   const p=getWalletProvider();if(!p){setError('Wallet disconnected.');return;}
   inFlight.current=true;setBusy(true);setError('');setNotice('Checking test account activity…');setTxHash('');setTransactionProgress(null);
+  if(sponsored)setSponsorIssue(null);
   const tracker=new V3PersistentTransactionTracker(reviewScope!);let progressHash:string|undefined;
   const report=(detail:V3TransactionProgress)=>{
    tracker.record(detail);
-   if(currentReviewKey.current===reviewKey&&detail.step==='confirmed'&&detail.blockNumber)
+   if(currentReviewKey.current!==reviewKey)return;
+   if(detail.step==='confirmed'&&detail.blockNumber)
     confirmedBlock.current=Math.max(confirmedBlock.current,detail.blockNumber);
    if(detail.step==='wallet_request')progressHash=undefined;if(detail.hash)progressHash=detail.hash;setTransactionProgress(detail);};
   try{
-   const result=await sendV3UnifiedCheckIn(p,wallet,config,{enabled:unifiedEnabled,onProgress:report});
-   tracker.complete();setTxHash(result.hash);setNotice('Test check-in confirmed. Eligible claims require separate accrual.');await refresh();
-  }catch(e){const message=e instanceof Error?e.message:'V3 check-in not confirmed.';setNotice('');setError(message);
-   if(tracker.needsReview(message)){showPendingReview(reviewScope,{message,hash:progressHash});}}
+   const result=await sendV3UnifiedCheckIn(p,wallet,config,{enabled:unifiedEnabled,payWithWallet,onProgress:report});
+   tracker.complete();
+   if(currentReviewKey.current!==reviewKey)return;
+   setSponsorIssue(null);setTxHash(result.hash);
+   if(config.unified.portfolio){
+    const activity=result.eligible?'Activity renewed for 24 hours.':'Activity recorded. Earnings eligibility is still pending.';
+    setNotice(activity+(sponsored?' Your wallet paid zero gas.':' Your wallet paid the tBNB network fee.'));
+   }else setNotice('Test check-in confirmed. Eligible claims require separate accrual.');
+   await refresh();
+  }catch(e){const message=e instanceof Error?e.message:'V3 check-in not confirmed.';
+   const needsReview=tracker.needsReview(message);
+   if(currentReviewKey.current!==reviewKey)return;
+   setNotice('');
+   if(sponsored&&reviewKey&&!needsReview&&e instanceof SponsorUnavailable){
+    setSponsorIssue({scope:reviewKey,lastCheckIn:view.lastCheckIn,message});
+    setTransactionProgress(null);
+   }else setError(message);
+   if(needsReview){setSponsorIssue(null);showPendingReview(reviewScope,{message,hash:progressHash});}}
   finally{inFlight.current=false;setBusy(false);}
  }
  const checkIn=()=>{
@@ -588,7 +640,7 @@ export default function V3Dashboard(){
  };
  const register=()=>{
   try{const parent=chosenReferrer();void perform({kind:'register',referrer:parent},
-   'Register this new V3 testnet account with referrer '+(parent===ZeroAddress?'none':parent)+'? The referrer is permanent.');}
+   'Register this new V3 testnet account with referrer '+(parent===ZeroAddress?'none':parent)+'? The referrer is permanent. Your wallet pays the BNB Testnet registration fee.');}
   catch(e){setError(e instanceof Error?e.message:'Invalid referral address.');}
  };
  const withdrawItem=(r:V3Withdrawal,admin=false)=>
@@ -598,6 +650,7 @@ export default function V3Dashboard(){
     {admin&&<V3SettlementBreakdown request={r}/>}</div>
    <div><b><DigitalValue value={show(r.gross)} unit="USDT"/></b><small>Net {show(r.gross-r.fee)} · Fee {show(r.fee)}</small></div>
    <div><span className="gv3-request-status">{statuses[r.status]??'Unverified'}</span>
+    {config?.unified?.portfolio&&r.status===3&&<V3PayoutReceipt key={config.address+r.id+r.beneficiary} vault={config.address} row={r}/>}
     {config?.unified&&!admin&&r.beneficiary.toLowerCase()===wallet.toLowerCase()&&<>
      {r.status===0&&<small>Waiting for manager approval.</small>}
      {r.status===1&&<small>Waiting for {formatUnits(r.gross,18)} test USDT to be reserved for this request.</small>}
@@ -615,7 +668,7 @@ export default function V3Dashboard(){
     </div>}
    </div>
   </article>;
- const navigate=(to:Tab,nextValue='',target:'withdraw'|'reinvest'|null=null)=>{
+ const navigate=(to:Tab,nextValue='',target:typeof accountTarget=null)=>{
   setSelectedItem(null);
   const accountWithdrawal=singleCapital&&to==='withdrawals';
   const deepLink=linkedMemberTab('#dashboard/'+to);
@@ -628,6 +681,37 @@ export default function V3Dashboard(){
   setMenuOpen(false);setError('');setValue(accountWithdrawal?'':nextValue);
   if(accountWithdrawal)setWithdrawalAmount(nextValue);
  };
+ const registrationForm=view&&!view.registered?<div className="gv3-input-row">
+  <label htmlFor="v3-profile-referrer">Referrer wallet or invitation link (optional)</label>
+  <input id="v3-profile-referrer" value={referrer} onChange={e=>setReferrer(e.target.value)} autoComplete="off"/>
+  <small>Leave empty to register without a referrer. Your referrer is permanent. Registration uses tBNB for the network fee.</small>
+  <button type="button" className="gv2-primary" disabled={busy||view.paused||view.suspended||reviewRequired||unifiedReadOnly}
+   onClick={register}>Register V3 wallet</button>
+ </div>:null;
+ const showProgressInTiming=view?.portfolio&&(tab==='overview'||tab==='positions')&&
+  (transactionProgress?.action==='registration'||transactionProgress?.action==='check_in');
+ const transactionMessages=<>
+  {notice&&<p className="gv2-message" role="status">{notice} {txHash&&<a href={V3_EXPLORER+'/tx/'+txHash} target="_blank" rel="noreferrer">Verified TX <ExternalLink size={14}/></a>}</p>}
+  {transactionProgress&&<p className="gv2-message" role="status">{busy?'Current step: ':'Last step: '}{v3TransactionProgressText(transactionProgress)}{' '}
+   {transactionProgress.hash&&<a href={V3_EXPLORER+'/tx/'+transactionProgress.hash} target="_blank" rel="noreferrer">View transaction <ExternalLink size={14}/></a>}</p>}
+ </>;
+ async function activatePanel(valid:()=>boolean){
+  if(!panelClient||inFlight.current||walletVersion.current!==walletSession.version)throw Error('Wallet is busy or has changed. Please try again.');
+  const version=walletSession.version;
+  const sameWallet=()=>valid()&&walletVersion.current===version;
+  inFlight.current=true;setBusy(true);
+  try{
+   const receipt=await panelClient.activate(sameWallet);
+   if(sameWallet())void refresh(true);
+   return receipt;
+  }finally{inFlight.current=false;setBusy(false);}
+ }
+ const portfolioTiming=view?.portfolio?<V3CycleCard key={selectionScope+wallet} view={view} busy={busy||reviewRequired||unifiedReadOnly} panelBusy={busy||Boolean(review)} panelClient={panelClient} onPanelActivation={activatePanel}
+  onSupport={()=>navigate('tickets')} onStatus={()=>refresh()} checking={loading} onCheckIn={checkIn} onPositions={()=>navigate('positions')}
+  registrationForm={registrationForm} onDeposit={()=>navigate('positions',value,'deposit')}
+  sponsorIssue={renewalIssue} onWalletPaidCheckIn={()=>void checkInUnified(true)}
+  transactionMessages={showProgressInTiming?transactionMessages:null}
+  unifiedEnabled={unifiedEnabled}/>:null;
  return <div className="gv2 shell gv2-classic gv3-workspace" dir="ltr">
   <aside id="v3-dashboard-menu" className={'sidebar gv2-sidebar '+(menuOpen?'open':'')} aria-label="Global V3 testnet navigation" inert={smallScreen&&!menuOpen}>
    <button className="gv2-sidebar-close" onClick={()=>{setMenuOpen(false);menuTrigger.current?.focus();}} aria-label="Close navigation"><X size={18}/></button>
@@ -667,11 +751,9 @@ export default function V3Dashboard(){
     {tab==='admin'&&view&&!operatorAccess&&<p className="gv3-notice" role="status">This wallet has no manager or funding role for this contract.</p>}
     {error&&<p ref={actionError} className="gv2-error" role="alert">{error}</p>}
     {readError&&!independentTab&&<p className="gv2-error" role="alert">{readError}</p>}
-    {notice&&<p className="gv2-message" role="status">{notice} {txHash&&<a href={V3_EXPLORER+'/tx/'+txHash} target="_blank" rel="noreferrer">Verified TX <ExternalLink size={14}/></a>}</p>}
-    {config.unified&&notice&&txHash&&view?.registered&&!view.eligible&&!view.suspended&&!view.paused&&transactionProgress?.action==='test_deposit'&&transactionProgress.step==='confirmed'&&
+    {!showProgressInTiming&&transactionMessages}
+    {config.unified&&!view?.portfolio&&notice&&txHash&&view?.registered&&!view.eligible&&!view.suspended&&!view.paused&&transactionProgress?.action==='test_deposit'&&transactionProgress.step==='confirmed'&&
      <button type="button" className="gv2-primary" disabled={busy||reviewRequired||unifiedReadOnly||view.asOf<view.lastCheckIn+3600} onClick={checkIn}>Activate account</button>}
-    {transactionProgress&&<p className="gv2-message" role="status">{busy?'Current step: ':'Last step: '}{v3TransactionProgressText(transactionProgress)}{' '}
-     {transactionProgress.hash&&<a href={V3_EXPLORER+'/tx/'+transactionProgress.hash} target="_blank" rel="noreferrer">View transaction <ExternalLink size={14}/></a>}</p>}
     {reviewRequired&&<section className="gv3-notice" role="alert"><ShieldAlert size={18}/><div>
      <strong>Check wallet activity before retrying.</strong><p>A request may have been sent. The reminder is saved for this wallet and contract when browser storage is available. Check the transaction before trying again.</p>
      {reviewDetail&&<p>{reviewDetail.message} {reviewDetail.hash&&<a href={V3_EXPLORER+'/tx/'+reviewDetail.hash} target="_blank" rel="noreferrer">View transaction <ExternalLink size={14}/></a>}</p>}
@@ -706,6 +788,7 @@ export default function V3Dashboard(){
      selectedPosition={selectedPosition} onPosition={setSelectedPosition}
      onDeposit={()=>void deposit()} onWithdraw={()=>{setRequestKind('profit');navigate('withdrawals',value);}} onReinvest={reinvest} onAccountWithdraw={singleCapital?()=>{setRequestKind('profit');navigate('withdrawals');}:undefined} onAccountReinvest={config?.unified?.accountReinvest?()=>navigate('positions','','reinvest'):undefined}
      onNetwork={()=>navigate('team')} onConnect={openWalletPicker} onWalletConnect={()=>void connect('walletconnect')}>
+     {portfolioTiming}
      <V3TradingDesk view={view}/>
     </V3ClassicOverview>}
     {wallet&&tab==='history'&&(config.unified?.portfolio||view)&&<div className="gv2-content">
@@ -730,11 +813,11 @@ export default function V3Dashboard(){
     {tab==='tickets'&&support&&(!wallet||chain===97)&&<V3SupportTickets key={supportKey} client={support} wallet={wallet} admin={false} initialTicket={selection} onConnect={openWalletPicker}/>}
     {view&&tab!=='history'&&!communityTab&&<div className="gv2-content">
      {tab==='overview'&&<>
-      <V3CycleCard view={view} busy={busy||reviewRequired||unifiedReadOnly} onCheckIn={checkIn} onPositions={()=>navigate('positions')} unifiedEnabled={unifiedEnabled}/>
+      {!view.portfolio&&<V3CycleCard view={view} busy={busy||reviewRequired||unifiedReadOnly} onCheckIn={checkIn} onPositions={()=>navigate('positions')} unifiedEnabled={unifiedEnabled}/>}
       {config.unified&&<V3UnifiedActivity view={view} busy={busy||reviewRequired} readOnly={unifiedReadOnly} onCheckIn={checkIn}/>}
       {view.wallet.toLowerCase()===wallet.toLowerCase()&&<V3ClaimsReadout key={(config?.address??'').toLowerCase()+':'+view.wallet.toLowerCase()} showRequestLimit={!view.portfolio} verifiedLedger={view.ledger} manualReinvest={view.manualReinvest}/>}
       <div className="gv2-summary">
-       <div className="gv2-metric"><small>Daily test-rate tier</small><strong><DigitalValue value={String(view.dailyRateBps/100)} unit="%"/></strong><span>Conditional accounting rule</span></div>
+       <div className="gv2-metric"><small>{V3_HOURLY_TEST?'One-hour test rate':'Daily test-rate tier'}</small><strong><DigitalValue value={String(view.dailyRateBps/100)} unit="%"/></strong><span>Per eligible cycle</span></div>
        <div className="gv2-metric"><small>Personal accrued claims</small><strong><DigitalValue value={claims?show(claims.outstandingPersonal):'—'} unit="USDT"/></strong><span>{view.manualReinvest?'Based on recorded principal':'Includes personal compound earnings'}</span></div>
        <div className="gv2-metric"><small>Vault test-token cash</small><strong><DigitalValue value={show(view.ledger.cash)} unit="USDT"/></strong><span>Includes cash reserved for requests</span></div>
        <div className="gv2-metric"><small>Unfunded total obligations</small><strong><DigitalValue value={claims?show(claims.overallUnfundedLiability):'—'} unit="USDT"/></strong><span>Not guaranteed to be paid</span></div>
@@ -743,6 +826,7 @@ export default function V3Dashboard(){
        {!config.unified&&` ${due.length} positions due at the last verified block.`} Automatic posting needs an eligible check-in and a funded testnet keeper.</div>
      </>}
      {tab==='positions'&&<>
+      {portfolioTiming}
       {singleCapital&&view.wallet.toLowerCase()===wallet.toLowerCase()&&<>
        {view.portfolio?<V3PortfolioWithdrawal key={config.address+':'+wallet} view={view} value={withdrawalAmount}
         onValue={setWithdrawalAmount} onPage={setUnifiedPageStart} busy={busy||loading||reviewRequired} readOnly={unifiedReadOnly}
@@ -785,12 +869,7 @@ export default function V3Dashboard(){
       {walletSession.provider&&<V3TeamDirectory key={wallet+':'+config.address} view={view} provider={walletSession.provider} config={config}/>}
      </>}
      {tab==='profile'&&<><V3ProfileSummary key={config.address+':'+wallet} view={view} contract={config.address}/>
-      {!view.registered&&<div className="gv2-panel gv3-input-row">
-       <label htmlFor="v3-profile-referrer">Referrer wallet or invitation link (optional)</label>
-       <input id="v3-profile-referrer" value={referrer} onChange={e=>setReferrer(e.target.value)} autoComplete="off"/>
-       <small>Leave empty to register without a referrer. A selected referrer must already be registered in this test contract and cannot be changed after registration.</small>
-       <button className="gv2-primary" disabled={busy||view.paused||reviewRequired||unifiedReadOnly} onClick={register}>Register V3 wallet</button>
-      </div>}
+      {registrationForm&&<div className="gv2-panel">{registrationForm}</div>}
      </>}
      {tab==='withdrawals'&&<section className="gv2-panel"><div className="gv2-panel-head"><h3>Request a V3 testnet withdrawal</h3><Clock3 size={18}/></div>
       {view.withdrawalPage&&(requestKind==='profit'||requestKind==='principal')&&<div className="gv2-buttons">
@@ -816,6 +895,7 @@ export default function V3Dashboard(){
      {tab==='admin'&&config.unified?.portfolio&&view.canManage&&adminSection==='members'&&walletSession.provider&&
       <V3ManagerVipPanel key={wallet+':'+config.address+':'+walletSession.version} provider={walletSession.provider} manager={wallet} config={config}
        busy={busy} readOnly={unifiedReadOnly||reviewRequired} onChange={perform}/>}
+     {tab==='admin'&&config.unified?.portfolio&&operatorAccess&&adminSection==='settlements'&&<V3KeeperStatus config={config}/>}
      {tab==='admin'&&operatorAccess&&(!support||!view.canManage||adminSection==='settlements')&&<section className="gv2-panel">
       <div className="gv2-panel-head"><h3>Funding &amp; settlement</h3></div>
       {view.dailyPlan&&view.canFund&&<div className="gv3-input-row">

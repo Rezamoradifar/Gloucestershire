@@ -24,9 +24,9 @@ with tempfile.TemporaryDirectory() as temporary:
                  'etc/globaldroptrade', 'opt/globaldroptrade-api/releases/old/server',
                  'opt/globaldroptrade-api/releases/old/node_modules', 'var/lib/globaldroptrade']:
         (root / name).mkdir(parents=True, exist_ok=True)
-    for name in ['scripts/install-commerce-api-only.sh', 'scripts/v3-history-install.py',
+    for name in ['scripts/install-commerce-api-only.sh', 'scripts/v3-history-install.py', 'scripts/check-v3-install-inodes.py',
                  'scripts/v3-unified-release-pins.mjs', 'scripts/verify-v3-unified-release.mjs', 'scripts/verify-v3-unified-deployment.mjs',
-                 'server/portfolio-notifications.mjs', 'server/portfolio-telegram.mjs', 'scripts/configure-portfolio-telegram.py', 'test/portfolio-telegram.test.mjs',
+                 'server/portfolio-notifications.mjs', 'server/portfolio-telegram.mjs', 'server/portfolio-status.mjs', 'server/portfolio-payout.mjs', 'scripts/configure-portfolio-telegram.py', 'test/portfolio-telegram.test.mjs',
                  'server/v3-member-history.mjs', 'server/trades-api.mjs', 'server/community.mjs', 'test/v3-portfolio-support.test.mjs',
                  'server/commerce-ebay.mjs', 'server/trading-activity.mjs', 'test/commerce-ebay.test.mjs', 'test/trading-activity.test.mjs', 'test/v3-member-history-api.test.mjs']:
         source = (repo / name).read_text()
@@ -72,7 +72,8 @@ if [[ "$1" == hash-object ]]; then
  if [[ "$first" =~ ^test-blob:([a-f0-9]{{40}})$ ]]; then echo "${{BASH_REMATCH[1]}}"; exit 0; fi
 fi
 exec "{real_git}" "$@"''',
-        'node': f'if [[ "$1" == --test || ( "$1" == --env-file=* && $# -gt 3 ) ]]; then exit 0; else exec "{real_node}" "$@"; fi',
+        'node': f'''if [[ "$1" == --env-file=* && "$4" == */server/trades-api.mjs && -e "{root}/bad-staged-import" ]]; then exit 1; fi
+if [[ "$1" == --test || ( "$1" == --env-file=* && $# -gt 3 ) ]]; then exit 0; else exec "{real_node}" "$@"; fi''',
         'systemctl': f'if [[ "$1" == restart ]]; then echo restart >> "{root}/restarts"; fi; exit 0',
         'curl': f'''target=''
 url=''
@@ -82,6 +83,10 @@ while [[ $# -gt 0 ]]; do
  shift
 done
 case "$url" in
+ */api/v3/community/*/activity/status*)
+   part="${{url#*/api/v3/community/}}"; vault="${{part%%/*}}"; wallet="${{url##*wallet=}}"
+   if [[ -f "{root}/wrong-activity" ]]; then wallet="$vault"; fi
+   printf '{{"chainId":97,"version":1,"vault":"%s","wallet":"%s","active":false,"activatedAt":null,"activeUntil":null,"checkedAt":1700000000}}' "$vault" "$wallet" ;;
  */api/v3/community/*)
    part="${{url#*/api/v3/community/}}"; vault="${{part%%/*}}"
    if [[ -f "{root}/wrong-support" ]]; then echo missing; echo 404
@@ -136,8 +141,15 @@ esac''',
     check = run('--check')
     assert check.returncode == 0, check.stderr
     assert current.resolve() == previous and not (root / 'restarts').exists()
+    env['GLOBAL_V3_HISTORY_REQUIRED'] = 'portfolio'
+    (root/'bad-staged-import').touch()
+    incomplete = run('--install')
+    assert incomplete.returncode and current.resolve() == previous, incomplete.stdout + incomplete.stderr
+    assert set(previous.parent.iterdir()) == {previous} and not (root/'restarts').exists()
+    (root/'bad-staged-import').unlink()
     installed = run('--install')
     assert installed.returncode == 0, installed.stdout + installed.stderr
+    del env['GLOBAL_V3_HISTORY_REQUIRED']
     assert current.resolve() != previous
     assert (current / 'server/commerce-ebay.mjs').is_file()
     assert (current / 'server/trading-activity.mjs').is_file()
@@ -152,6 +164,10 @@ esac''',
     assert (root / 'restarts').read_text().count('restart') == 1
     assert (current / 'node_modules/sentinel').read_text() == 'preserved dependency'
     assert (current / 'unrelated-code').read_text() == 'preserved'
+    (current/'server/community.mjs').write_bytes(historical_blob('753e0e20b9a155e82b1b026c8c6ab020af02d677'))
+    activity_upgrade = run('--install')
+    assert activity_upgrade.returncode == 0, activity_upgrade.stdout + activity_upgrade.stderr
+    assert (current/'server/community.mjs').read_bytes() == (repo/'server/community.mjs').read_bytes()
     v8 = history_state/'v3-plan-portfolio-testnet/deployment-proof.json'
     v8.parent.mkdir()
     v8.write_text(json.dumps(proof8))
@@ -212,10 +228,26 @@ esac''',
         (previous/name).write_bytes(historical_blob(blob))
     upgrade = run('--install')
     assert upgrade.returncode == 0, upgrade.stdout + upgrade.stderr
-    for name in ['server/portfolio-notifications.mjs','server/portfolio-telegram.mjs','scripts/configure-portfolio-telegram.py']:
+    for name in ['server/portfolio-notifications.mjs','server/portfolio-telegram.mjs','scripts/configure-portfolio-telegram.py','server/portfolio-status.mjs','server/portfolio-payout.mjs']:
         assert (current/name).read_bytes() == (repo/name).read_bytes()
     current.unlink()
     current.symlink_to(previous)
+    # The notification-enabled release was already deployed before keeper and payout verification were added.
+    notification_modules = {
+        'server/portfolio-notifications.mjs': 'de1d6ebce029583629745d9d97d4603d7a81838b',
+        'server/portfolio-telegram.mjs': '2fe185146d5cedae55ebfeb818fc18da3c3e0cf2',
+        'scripts/configure-portfolio-telegram.py': '2eb5f6ded03ae575c2a73ce3d4912e2177b52d27'
+    }
+    for name, blob in {**notification_modules, 'server/trades-api.mjs': '86e9d96817cf53c7e1101a0420e17fec39c0f1cf',
+                       'server/community.mjs': '0c8b5d1eb97c6761f51acfe191b4ad6533982721'}.items():
+        (previous/name).write_bytes(historical_blob(blob))
+    upgrade = run('--install')
+    assert upgrade.returncode == 0, upgrade.stdout + upgrade.stderr
+    assert (current/'server/portfolio-status.mjs').is_file() and (current/'server/portfolio-payout.mjs').is_file()
+    current.unlink()
+    current.symlink_to(previous)
+    for name in notification_modules:
+        (previous/name).unlink()
     (previous/'server/community.mjs').write_text('local unpublished changes')
     unknown_support = run('--check')
     assert unknown_support.returncode != 0 and 'COMMERCE_LIVE_SUPPORT_VERSION_REVIEW_REQUIRED' in unknown_support.stdout
@@ -227,10 +259,12 @@ esac''',
     current.unlink()
     current.symlink_to(previous)
     (root / 'restarts').unlink()
+    releases_before_failure = set(previous.parent.iterdir())
     (root / 'fail').touch()
     failed = run('--install')
     assert failed.returncode != 0 and current.resolve() == previous
     assert 'COMMERCE_PREVIOUS_API_RESTORED' in failed.stdout
+    assert set(previous.parent.iterdir()) == releases_before_failure
     assert envfile.read_bytes() == original_env and unit.read_bytes() == original_unit
     assert (root / 'restarts').read_text().count('restart') == 2
     (root / 'fail').unlink()
@@ -249,11 +283,13 @@ esac''',
     (root/'wrong-history').unlink()
     for marker, message in [('wrong-log-page','V3_HISTORY_EVENT_PAGE_INVALID'),
                             ('wrong-withdrawals','V3_HISTORY_WITHDRAWAL_PAGE_INVALID'),
-                            ('wrong-support','V3_SUPPORT_WORKSPACE_NOT_READY')]:
+                            ('wrong-support','V3_SUPPORT_WORKSPACE_NOT_READY'),
+                            ('wrong-activity','V3_PANEL_ACTIVITY_NOT_READY')]:
         (root/marker).touch()
         failed_page = run('--install')
         assert failed_page.returncode != 0 and current.resolve() == previous
-        assert message in failed_page.stderr and not dropin.exists()
+        assert message in failed_page.stderr and not dropin.exists(), (marker, failed_page.stderr, failed_page.stdout)
+        assert set(previous.parent.iterdir()) == releases_before_failure
         (root/marker).unlink()
     v7.chmod(0o644)
     unsafe_history=run('--check')

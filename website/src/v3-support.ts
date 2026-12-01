@@ -28,7 +28,7 @@ export function portfolioSupport(vault:string,wallet:string,session:SupportSessi
    throw new SupportError(typeof data?.error==='string'?data.error:'Support is temporarily unavailable.',response.status);
   }
   if(data?.chainId!==97||data?.vault!==address)throw Error('The support response does not match this workspace.');
-  if(method!=='GET'&&!['challenge','session'].includes(route))events.dispatchEvent(new Event('change'));
+  if(method!=='GET'&&!route.startsWith('activity/')&&!['challenge','session'].includes(route))events.dispatchEvent(new Event('change'));
   return data as T;
  }
  async function authenticate(valid:()=>boolean,interactive=true){

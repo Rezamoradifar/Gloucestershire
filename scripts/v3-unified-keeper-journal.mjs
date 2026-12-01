@@ -6,13 +6,16 @@ import {spawnSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
 
 const HASH=/^0x[0-9a-fA-F]{64}$/;
-export function openUnifiedJournal(directory){
+export function ensurePrivateJournalDirectory(directory){
  if(typeof directory!=='string'||!path.isAbsolute(directory)||path.resolve(directory)==='/')
   throw Error('UNIFIED_JOURNAL_PATH_REQUIRED');
  fs.mkdirSync(directory,{recursive:true,mode:0o700});
  const resolved=fs.realpathSync(directory),stat=fs.lstatSync(directory);
  if(resolved!==path.resolve(directory)||!stat.isDirectory()||stat.isSymbolicLink()||
     stat.uid!==process.getuid()||(stat.mode&0o077)!==0)throw Error('UNIFIED_JOURNAL_DIRECTORY_NOT_PRIVATE');
+}
+export function openUnifiedJournal(directory){
+ ensurePrivateJournalDirectory(directory);
  const filename=path.join(directory,'pending.json');
  const syncDirectory=()=>{const fd=fs.openSync(directory,'r');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}};
  // flock is attached to the inherited open file description. The parent keeps

@@ -35,7 +35,7 @@ vi.mock('../src/v3-chain',async(importOriginal)=>{
 });
 
 import {V3_ABI,V3_TEST_TOKEN_ABI,v3ReadSession} from '../src/v3-chain';
-import {sendV3Action,sendV3TestTokenDeposit} from '../src/v3-actions';
+import {sendV3Action,sendV3TestTokenDeposit,sendV3UnifiedRegistration} from '../src/v3-actions';
 
 const wallet='0x1000000000000000000000000000000000000001';
 const vault='0x2000000000000000000000000000000000000002';
@@ -104,6 +104,21 @@ beforeEach(()=>{
 });
 
 describe('V3 verified transaction reads',()=>{
+ it.each([true,false])('checks unified membership at the receipt block when the default snapshot lags (matching parent: %s)',async matches=>{
+  const parent='0x3000000000000000000000000000000000000003';
+  const unified={...config,unified:{book:vault,network:parent,bookRuntimeHash:config.runtimeHash,networkRuntimeHash:config.runtimeHash}};
+  state.readVault.users.mockImplementation(async(address:string,{blockTag}:{blockTag:number})=>({
+   registered:address===parent||blockTag===state.receipt.blockNumber,
+   referrer:matches?parent:ZeroAddress
+  }));
+  const events:string[]=[];
+  const request=sendV3UnifiedRegistration(provider as any,wallet,parent,unified,{enabled:true,onProgress:event=>events.push(event.step)});
+  if(matches)await expect(request).resolves.toBe(state.receipt.hash);
+  else await expect(request).rejects.toThrow('could not be independently confirmed');
+  expect(events.includes('confirmed')).toBe(matches);
+  expect(state.readVault.users).toHaveBeenCalledWith(wallet,{blockTag:state.receipt.blockNumber});
+  expect(state.registerSends).toHaveLength(1);
+ });
  it('rejects an unregistered referrer before requesting any token approval',async()=>{
   const referrer='0x3000000000000000000000000000000000000003';
   await expect(sendV3TestTokenDeposit(provider as any,wallet,amount,referrer,config))

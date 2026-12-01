@@ -5,9 +5,9 @@ import V3CycleCard from '../src/V3CycleCard';
 import {V3_HOURLY_TEST} from '../src/v3-site-config';
 import type {V3Snapshot} from '../src/v3-chain';
 
-const base={asOf:10000,lastCheckIn:9000,eligible:true,registered:true,suspended:false,paused:false,
+const base={block:321,asOf:10000,lastCheckIn:9000,eligible:true,registered:true,suspended:false,paused:false,
  capital:parseEther('1000'),vipKyc:false,dailyRateBps:70,
- positions:[{principal:parseEther('1000'),compoundedBasis:0n,lastAccruedAt:9000}]} as V3Snapshot;
+ positions:[{principal:parseEther('1000'),availableProfit:parseEther('2.5'),compoundedBasis:0n,lastAccruedAt:9000}]} as V3Snapshot;
 const render=(overrides:Partial<V3Snapshot>={})=>renderToStaticMarkup(<V3CycleCard
  view={{...base,...overrides}} busy={false} onCheckIn={()=>{}} onPositions={()=>{}}/>);
 
@@ -28,6 +28,43 @@ describe('V3 cycle eligibility presentation',()=>{
   const html=render({eligible:false,capital:parseEther('1')});
   expect(html).toContain('A minimum of 10 USDT principal is required');
  });
+ it('offers registration, a deposit or activation according to the confirmed portfolio account',()=>{
+  const draw=(registered:boolean,principal:string,paused=false)=>renderToStaticMarkup(<V3CycleCard
+   view={{...base,portfolio:true,registered,capital:parseEther(principal),lastCheckIn:0,eligible:false,paused,unifiedPage:null}}
+   busy={false} unifiedEnabled registrationForm={<button>Register V3 wallet</button>}
+   onCheckIn={()=>{}} onDeposit={()=>{}} onPositions={()=>{}}/>);
+  const fresh=draw(false,'0');
+  expect(fresh).toContain('Register V3 wallet');
+  expect(fresh).toContain('Register with first deposit');
+  expect(fresh).not.toContain('Renew activity');
+  const unfunded=draw(true,'9.99');
+  expect(unfunded).toContain('Open deposit form');
+  expect(unfunded).not.toContain('Register V3 wallet');
+  expect(unfunded).toContain('Activate account · Free');
+  expect(unfunded).not.toContain('Request sponsored on-chain activation');
+  expect(draw(true,'10')).toContain('Activate account · Free');
+  expect(draw(true,'0',true)).toMatch(/<button[^>]*disabled[^>]*>Open deposit form/);
+ });
+ it('keeps a free activity signature available when only contract writes are gated',()=>{
+  const unused=()=>Promise.reject(Error('Static preview'));
+  const html=renderToStaticMarkup(<V3CycleCard view={{...base,portfolio:true,unifiedPage:null}}
+   busy panelBusy={false} panelClient={{read:unused,activate:unused}} onPanelActivation={unused}
+   onCheckIn={()=>{}} onPositions={()=>{}}/>);
+  expect(html).toMatch(/<button[^>]*class="gdp-sign-activity"[^>]*>Activate account · Free/);
+  expect(html).not.toMatch(/<button[^>]*class="gdp-sign-activity"[^>]*disabled/);
+  expect(html).toMatch(/<button[^>]*disabled[^>]*>Request sponsored on-chain renewal/);
+ });
+ it('keeps the Pro tier visible after expiry and distinguishes both blockers for a due lot',()=>{
+  const account={portfolio:true as const,tier:3,capital:parseEther('49000'),asOf:100000,lastCheckIn:1000,
+   keeper:{operator:'keeper',gasWei:800000000000000n},
+   unifiedPage:{start:0,totalLots:1,lots:[{principal:parseEther('49000'),basis:0n,lastAccruedAt:90000}]}};
+  const draw=(active:boolean)=>renderToStaticMarkup(<V3CycleCard view={{...base,...account,
+   lastCheckIn:active?95000:1000,eligible:active} as V3Snapshot} busy={false} unifiedEnabled onCheckIn={()=>{}} onPositions={()=>{}}/>);
+  expect(draw(false)).toContain('Plan 4 · Pro');
+  expect(draw(false)).toContain('Waiting for account eligibility');
+  expect(draw(false)).toContain('platform to fund its keeper');
+  expect(draw(true)).toContain('Waiting for platform gas');
+ });
  it('labels the accelerated hourly rate only for the hourly build',()=>{
   const html=render();
   expect(html).toContain('Account eligible');
@@ -38,6 +75,30 @@ describe('V3 cycle eligibility presentation',()=>{
    expect(html).toContain('YOUR DAILY CYCLE');
    expect(html).not.toContain('The full daily test rate is applied once per eligible one-hour test cycle');
   }
+ });
+ it('preserves elapsed time across a remount and separates free reads from renewal',()=>{
+  const html=render({portfolio:true,unifiedPage:null,observedAtMs:Date.now()-4000});
+  expect(html).toContain('aria-label="Earnings countdown"');
+  expect(html).toContain('aria-label="Panel activity countdown"');
+  expect(html).toContain('aria-label="Contract activity countdown"');
+  expect(html).toContain('23:43:16');
+  expect(html).toContain('Check status · Free');
+  expect(html).toContain('Request sponsored on-chain renewal');
+  expect(html).toContain('Starts with an active deposit');
+  const expired=render({portfolio:true,unifiedPage:null,observedAtMs:Date.now()-86400000});
+  expect(expired).toContain('00:00:00');
+  expect(expired).toContain('Expired 1970-01-02 02:30:00 UTC');
+ });
+ it('offers the separately reviewed wallet-paid option only after a sponsor issue and outside cooldown',()=>{
+  const draw=(sponsorIssue?:string,lastCheckIn=1000)=>renderToStaticMarkup(<V3CycleCard
+   view={{...base,lastCheckIn,portfolio:true,unifiedPage:null}} busy={false} sponsorIssue={sponsorIssue}
+   unifiedEnabled onWalletPaidCheckIn={()=>{}} onStatus={()=>{}} onCheckIn={()=>{}} onPositions={()=>{}}/>);
+  const declined='The sponsor did not approve this renewal.';
+  expect(draw()).not.toContain('with tBNB fee');
+  expect(draw(declined,9000)).not.toContain('with tBNB fee');
+  const html=draw(declined);
+  for(const text of [declined,'Check status · Free','Request sponsored on-chain renewal','Renew with tBNB fee'])
+   expect(html).toContain(text);
  });
  it('derives the single-account hourly timer from its additions and labels partial coverage',()=>{
   const page={start:0,totalLots:2,lots:[

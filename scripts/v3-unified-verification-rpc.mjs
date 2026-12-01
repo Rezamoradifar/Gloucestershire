@@ -18,6 +18,10 @@ const transportCodes = new Set([
   'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'UND_ERR_SOCKET',
 ]);
 
+function rpcRateLimit(error) {
+  return [429, -32029, -32005].includes(error?.code) && /too many requests|rate limit/i.test(error.message);
+}
+
 // Return only known codes from the transport. An RPC message can contain the
 // entire request and must not be written into the install journal.
 export function transportReason(error) {
@@ -38,15 +42,14 @@ export function transportReason(error) {
   // Contract errors and every other RPC response keep their original meaning.
   if (error.code === 'UNKNOWN_ERROR') {
     const inner = error.error ?? error.info?.error;
-    if ((inner?.code === -32029 || inner?.code === -32005 || inner?.code === 429) && /too many requests|rate limit/i.test(inner.message)) {
-      return 'RPC_RATE_LIMIT';
-    }
+    if (rpcRateLimit(inner)) return 'RPC_RATE_LIMIT';
   }
   return !error.code && error.cause !== error ? transportReason(error.cause) : null;
 }
 
 let rpcAgent;
-export function createUnifiedRpcProvider(url, timeout = 15000, privateReader = false, verificationSignal) {
+const rpcOptions = {staticNetwork: true, batchMaxCount: 1, cacheTimeout: -1};
+function rpcRequest(url, timeout, privateReader, verificationSignal) {
   // Bound sockets per origin and honor the service's HTTPS proxy settings.
   rpcAgent ??= new Agent({keepAlive: true, maxSockets: 4, proxyEnv: process.env});
   const request = new FetchRequest(url);
@@ -74,7 +77,86 @@ export function createUnifiedRpcProvider(url, timeout = 15000, privateReader = f
   };
   request.timeout = timeout;
   request.retryFunc = async () => false;
-  return new JsonRpcProvider(request, 97, {staticNetwork: true, batchMaxCount: 1, cacheTimeout: -1});
+  return request;
+}
+
+export function createUnifiedRpcProvider(url, timeout = 15000, privateReader = false, verificationSignal) {
+  return new JsonRpcProvider(rpcRequest(url, timeout, privateReader, verificationSignal), 97, rpcOptions);
+}
+
+const workerReads = new Set([
+  'eth_chainId', 'eth_blockNumber', 'eth_call', 'eth_estimateGas', 'eth_gasPrice', 'eth_feeHistory',
+  'eth_maxPriorityFeePerGas', 'eth_getBalance', 'eth_getCode', 'eth_getStorageAt', 'eth_getLogs',
+  'eth_getBlockByNumber', 'eth_getBlockByHash', 'eth_getTransactionByHash',
+  'eth_getTransactionCount', 'eth_getTransactionReceipt',
+]);
+
+function workerRetryDelay(error, attempt) {
+  const fallback = 1000 * (2 ** attempt);
+  const header = error.response?.headers?.['retry-after'];
+  if (!header) return fallback;
+  const ms = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+  return Number.isNaN(ms) ? fallback : Math.max(fallback, ms);
+}
+
+export class WorkerRpcProvider extends JsonRpcProvider {
+  #turn = Promise.resolve();
+  #nextStart = 0;
+  #stop = new AbortController();
+  #blocked;
+  #onThrottle;
+
+  constructor(url, timeout = 12000, onThrottle = () => {}) {
+    super(rpcRequest(url, timeout, false), 97, rpcOptions);
+    this.#onThrottle = onThrottle;
+  }
+
+  #waitForTurn() {
+    const turn = this.#turn.then(async () => {
+      // Another in-flight read can extend Retry-After while this request waits.
+      for (;;) {
+        this.#stop.signal.throwIfAborted();
+        if (this.#blocked) throw this.#blocked;
+        const remaining = Math.ceil(this.#nextStart - performance.now());
+        if (remaining <= 0) break;
+        await delay(remaining, undefined, {signal:this.#stop.signal});
+      }
+      this.#nextStart = performance.now() + 200;
+    });
+    this.#turn = turn.catch(() => {});
+    return turn;
+  }
+
+  async _send(payload) {
+    for (let attempt = 0; ; attempt++) {
+      await this.#waitForTurn();
+      try {
+        const replies = await super._send(payload);
+        const reply = replies[0];
+        if (replies.length === 1 && reply && reply.id === payload.id && rpcRateLimit(reply.error)) {
+          throw Object.assign(Error('UNIFIED_WORKER_RPC_RATE_LIMIT'), {code:'UNKNOWN_ERROR', error:reply.error});
+        }
+        return replies;
+      } catch (error) {
+        const reason = transportReason(error);
+        if (reason !== 'HTTP_429' && reason !== 'RPC_RATE_LIMIT') throw error;
+        const wait = workerRetryDelay(error, attempt);
+        // Only allowlisted reads can repeat in this process. Leave a cooldown
+        // for the next timer invocation before handing off to journal recovery.
+        if (!workerReads.has(payload.method) || attempt >= 2 || wait > 30000) {
+          this.#blocked = error;
+          this.#onThrottle(Math.max(30000, wait));
+          throw error;
+        }
+        this.#nextStart = Math.max(this.#nextStart, performance.now() + wait);
+      }
+    }
+  }
+
+  destroy() {
+    this.#stop.abort();
+    super.destroy();
+  }
 }
 
 function managedArchiveRpc() {

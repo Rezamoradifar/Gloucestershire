@@ -3,7 +3,7 @@ import {constants} from 'node:fs';
 import {access,mkdir,readFile,writeFile,rename,unlink} from 'node:fs/promises';
 import path from 'node:path';
 import {getAddress,isAddress,verifyMessage} from 'ethers';
-import {initializeNotifications,communityEvent,notificationFeed} from './portfolio-notifications.mjs';
+import {initializeNotifications,communityEvent,notificationFeed,initialTestNotice,replaceInitialTestNotice} from './portfolio-notifications.mjs';
 import {telegramSettings,createTelegramDelivery,telegramStatus,reconcileTelegram,recoverTelegram} from './portfolio-telegram.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const text=(v,max)=>{if(typeof v!=='string'||!v.trim()||v.trim().length>max)throw fail(400,`Text must contain 1–${max} characters.`);return v.trim();};
@@ -13,9 +13,12 @@ export async function createCommunity({file,owner,isAdmin,chainId,contract,origi
  let state;try{state=JSON.parse(await readFile(file,'utf8'));if(state.version!==1||!Array.isArray(state.tickets)||!Array.isArray(state.announcements))throw Error('Invalid community data');}catch(e){if(e.code!=='ENOENT')throw e;state={version:1,tickets:[],announcements:[]};}
  await mkdir(path.dirname(file),{recursive:true,mode:0o700});
  if(portfolio)await access(path.dirname(file),constants.W_OK);
- let queue=Promise.resolve();const challenges=new Map(),sessions=new Map(),rates=new Map();
+ let queue=Promise.resolve();const challenges=new Map(),activityChallenges=new Map(),sessions=new Map(),rates=new Map();
  function mutate(fn){const result=queue.then(async()=>{const next=structuredClone(state),value=fn(next),tmp=file+'.'+randomUUID()+'.tmp';try{await writeFile(tmp,JSON.stringify(next),{mode:0o600,flag:'wx'});await rename(tmp,file);}finally{await unlink(tmp).catch(()=>{});}state=next;return value;});queue=result.catch(()=>{});return result;}
- if(portfolio){initializeNotifications(state);recoverTelegram(state);}
+ if(portfolio){
+  initializeNotifications(state);recoverTelegram(state);
+  if(initialTestNotice(state,contract))await mutate(next=>replaceInitialTestNotice(next,contract,new Date(now()).toISOString()));
+ }
  const delivery=portfolio ? telegram : null;
  const event=(s,kind,item,audience,at)=>{if(portfolio)communityEvent(s,kind,item,audience,at,delivery);};
  let delivering=false,closed=false;
@@ -38,7 +41,7 @@ export async function createCommunity({file,owner,isAdmin,chainId,contract,origi
   const item={id:randomUUID(),...entry,published:true,createdAt:new Date(now()).toISOString()};
   s.announcements.push(item);event(s,'announcement',item,'all',item.createdAt);return item;
  }
- function prune(){for(const map of [challenges,sessions,rates])for(const [key,value] of map)if(value.expires<=now())map.delete(key);}
+ function prune(){for(const map of [challenges,activityChallenges,sessions,rates])for(const [key,value] of map)if(value.expires<=now())map.delete(key);}
  async function body(req){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>32768)throw fail(413,'Request too large.');chunks.push(chunk);}try{return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}catch{throw fail(400,'Invalid JSON.');}}
  function user(req){prune();const token=(req.headers.authorization||'').replace(/^Bearer /,'');const session=sessions.get(token);if(!session)throw fail(401,'Sign in with your wallet again.');return session.wallet;}
  async function admin(wallet){
@@ -69,18 +72,63 @@ export async function createCommunity({file,owner,isAdmin,chainId,contract,origi
   if(!item)throw fail(404,'Announcement is no longer published.');
   send(200,item);return true;
  }
- if(route==='challenge'&&method==='POST'){
-  const peer=req.socket.remoteAddress||'unknown',rate=rates.get(peer)||{count:0,expires:now()+60000};if(++rate.count>60)throw fail(429,'Too many sign-in attempts. Try later.');rates.set(peer,rate);
-  const b=await body(req);if(!isAddress(b.wallet))throw fail(400,'Invalid wallet.');if(challenges.size>=1000)throw fail(429,'Try again later.');
-  const wallet=getAddress(b.wallet),nonce=randomBytes(24).toString('hex'),expires=now()+300000;
-  const message=`GlobalDropTrade support sign-in\nOrigin: ${origin}\nChain: ${chainId}\nContract: ${contract}\nWallet: ${wallet}\nNonce: ${nonce}\nExpires: ${new Date(expires).toISOString()}\nThis signature authenticates support access only. It does not authorize a transaction.`;
-  challenges.set(nonce,{wallet,message,expires});send(200,{nonce,message});return true;
+ const activityRoute=portfolio && route.startsWith('activity/');
+ if(activityRoute){
+  const from=req.headers.origin;
+  const allowedOrigin=from===origin || (origin==='https://globaldroptrade.com' && from==='https://www.globaldroptrade.com');
+  if((from!==undefined&&!allowedOrigin)||req.headers['sec-fetch-site']==='cross-site')throw fail(403,'Activity belongs to another website.');
  }
- if(route==='session'&&method==='POST'){
-  const b=await body(req),challenge=challenges.get(b.nonce);challenges.delete(b.nonce);if(!challenge)throw fail(401,'Sign-in challenge expired or already used.');
-  let signer;try{signer=verifyMessage(challenge.message,b.signature);}catch{throw fail(401,'Invalid signature.');}if(signer.toLowerCase()!==challenge.wallet.toLowerCase())throw fail(401,'Signature does not match the wallet.');
+ function activityStatus(wallet,activatedAt){
+  const checkedAt=Math.floor(now()/1000),activeUntil=activatedAt===null?null:activatedAt+86400;
+  return {version:1,wallet,activatedAt,activeUntil,checkedAt,active:activeUntil!==null&&checkedAt<activeUntil};
+ }
+ if(activityRoute&&route==='activity/status'&&method==='GET'){
+  const address=url.searchParams.get('wallet');
+  if(!isAddress(address))throw fail(400,'Invalid wallet.');
+  const wallet=getAddress(address);
+  send(200,activityStatus(wallet,state.panelActivity?.[wallet]??null));return true;
+ }
+ const activityChallenge=activityRoute&&route==='activity/challenge';
+ if((route==='challenge'||activityChallenge)&&method==='POST'){
+  const peer=(activityChallenge?'activity:':'support:')+(req.socket.remoteAddress||'unknown');
+  const rate=rates.get(peer)||{count:0,expires:now()+60000};if(++rate.count>60)throw fail(429,'Too many signing attempts. Try again shortly.');rates.set(peer,rate);
+  const b=await body(req);if(!isAddress(b.wallet))throw fail(400,'Invalid wallet.');
+  const wallet=getAddress(b.wallet),pending=activityChallenge?activityChallenges:challenges;
+  if(activityChallenge){
+   for(const [nonce,open] of pending){
+    if(open.wallet===wallet&&open.expires>now()){send(200,{nonce,message:open.message});return true;}
+   }
+  }
+  if(pending.size>=1000)throw fail(429,'Try again shortly.');
+  const nonce=randomBytes(24).toString('hex'),expires=now()+300000;
+  const title=activityChallenge?'GlobalDropTrade 24-hour account activity':'GlobalDropTrade support sign-in';
+  const notice=activityChallenge?'Activate my account panel for 24 hours. No network fee, transaction or token approval.':
+   'This signature authenticates support access only. It does not authorize a transaction.';
+  const message=[title,'Origin: '+origin,'Chain: '+chainId,'Contract: '+contract,'Wallet: '+wallet,'Nonce: '+nonce,'Expires: '+new Date(expires).toISOString(),notice].join('\n');
+  pending.set(nonce,{wallet,message,expires});send(200,{nonce,message});return true;
+ }
+ const activate=activityRoute&&route==='activity/activate';
+ if((route==='session'||activate)&&method==='POST'){
+  const b=await body(req),pending=activate?activityChallenges:challenges,challenge=pending.get(b.nonce);
+  if(!challenge||challenge.expires<=now())throw fail(401,'Signing request expired or already used.');
+  let signer;try{signer=verifyMessage(challenge.message,b.signature);}catch{throw fail(401,'Invalid signature.');}
+  if(signer!==challenge.wallet)throw fail(401,'Signature does not match the wallet.');
+  pending.delete(b.nonce);
+  if(activate){
+   const receipt=await mutate(next=>{
+    if(now()>=challenge.expires)throw fail(401,'Activity signing request expired.');
+    const entries=next.panelActivity??={};
+    const previous=entries[signer],current=Math.floor(now()/1000);
+    // Repeated approvals within an hour return the original window, including simultaneous clicks.
+    if(previous===undefined&&Object.keys(entries).length>=100000)throw fail(503,'Activity storage is full.');
+    if(previous===undefined||current>=previous+3600)entries[signer]=current;
+    return activityStatus(signer,entries[signer]);
+   });
+   send(200,receipt);return true;
+  }
   if(sessions.size>=5000)throw fail(429,'Try later.');const token=randomBytes(32).toString('hex');sessions.set(token,{wallet:challenge.wallet,expires:now()+3600000});send(200,{token,wallet:challenge.wallet});return true;
  }
+ if(activityRoute)throw fail(404,'Unknown account activity route.');
  const wallet=user(req);
  if(portfolio && (route==='notifications'||route==='notifications/read')){
   const asAdmin=url.searchParams.get('admin')==='1';
@@ -195,14 +243,14 @@ export async function createCommunity({file,owner,isAdmin,chainId,contract,origi
    return t;});send(200,item);return true;}
  }
  throw fail(404,'Route not found.');
- }catch(e){send(e.status||500,{error:e.status?e.message:'Support service unavailable.'});}return true;
+ }catch(e){send(e.status||500,{error:e.status?e.message:url.pathname.startsWith(prefix+'activity/')?'Account activity is temporarily unavailable.':'Support service unavailable.'});}return true;
  }
  handle.close=()=>{closed=true;if(timer)clearInterval(timer);};
  return handle;
 }
 
 // Keep each portfolio's tickets, one-use challenges and sessions in its own namespace.
-export function createPortfolioCommunity(reader,{directory='/var/lib/globaldroptrade-api/v3',origin,
+export function createPortfolioCommunity(reader,{directory='/var/lib/globaldroptrade-api/v3',origin,now,
  telegram=telegramSettings(),deliveryOptions}={}){
  const stores=new Map();
  function open(vault,authority){
@@ -210,7 +258,7 @@ export function createPortfolioCommunity(reader,{directory='/var/lib/globaldropt
    const key=vault.toLowerCase();
    const delivery=key===telegram?.vault?createTelegramDelivery(telegram,deliveryOptions):null;
    const job=createCommunity({file:path.join(directory,key,'community.json'),prefix:'/api/v3/community/'+key+'/',
-    chainId:97,contract:vault,origin,isAdmin:authority,telegram:delivery}).catch(error=>{stores.delete(vault);throw error;});
+    chainId:97,contract:vault,origin,now,isAdmin:authority,telegram:delivery}).catch(error=>{stores.delete(vault);throw error;});
    stores.set(vault,job);
   }
   return stores.get(vault);
