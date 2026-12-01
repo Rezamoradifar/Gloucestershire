@@ -45,6 +45,15 @@ describe('V3 cycle eligibility presentation',()=>{
   expect(draw(true,'10')).toContain('Activate account · Free');
   expect(draw(true,'0',true)).toMatch(/<button[^>]*disabled[^>]*>Open deposit form/);
  });
+ it('keeps a free activity signature available when only contract writes are gated',()=>{
+  const unused=()=>Promise.reject(Error('Static preview'));
+  const html=renderToStaticMarkup(<V3CycleCard view={{...base,portfolio:true,unifiedPage:null}}
+   busy panelBusy={false} panelClient={{read:unused,activate:unused}} onPanelActivation={unused}
+   onCheckIn={()=>{}} onPositions={()=>{}}/>);
+  expect(html).toMatch(/<button[^>]*class="gdp-sign-activity"[^>]*>Activate account · Free/);
+  expect(html).not.toMatch(/<button[^>]*class="gdp-sign-activity"[^>]*disabled/);
+  expect(html).toMatch(/<button[^>]*disabled[^>]*>Request sponsored on-chain renewal/);
+ });
  it('keeps the Pro tier visible after expiry and distinguishes both blockers for a due lot',()=>{
   const account={portfolio:true as const,tier:3,capital:parseEther('49000'),asOf:100000,lastCheckIn:1000,
    keeper:{operator:'keeper',gasWei:800000000000000n},

@@ -10,9 +10,9 @@ import {formatUtcTime} from './utc-time';
 import V3PanelActivity,{type PanelActivation} from './V3PanelActivity';
 import type {PanelActivityClient} from './v3-panel-activity';
 
-export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnabled=false,onStatus,checking=false,sponsorIssue,onSupport,registrationForm,onDeposit,onWalletPaidCheckIn,transactionMessages,panelClient,onPanelActivation}:{
+export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnabled=false,onStatus,checking=false,sponsorIssue,onSupport,registrationForm,onDeposit,onWalletPaidCheckIn,transactionMessages,panelClient,onPanelActivation,panelBusy=busy}:{
  view:V3Snapshot;busy:boolean;unifiedEnabled?:boolean;onStatus?:()=>void|Promise<number|undefined>;checking?:boolean;onCheckIn:()=>void;onPositions:()=>void;sponsorIssue?:string;onSupport?:()=>void;
- registrationForm?:ReactNode;onDeposit?:()=>void;onWalletPaidCheckIn?:()=>void;transactionMessages?:ReactNode;panelClient?:PanelActivityClient|null;onPanelActivation?:PanelActivation;
+ registrationForm?:ReactNode;onDeposit?:()=>void;onWalletPaidCheckIn?:()=>void;transactionMessages?:ReactNode;panelClient?:PanelActivityClient|null;onPanelActivation?:PanelActivation;panelBusy?:boolean;
 }){
  const now=useV3ChainClock(view);
  const [checkedBlock,setCheckedBlock]=useState<number|null>(null);
@@ -83,7 +83,7 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
      <p>{remaining===null?'Starts with an active deposit':due?dueStatus:formatUtcTime(cycle.nextAt!)}</p>
      <small>{hourly?'1-hour test cycle':'24-hour cycle'}{partial?' · Loaded additions only':''}</small>
     </div>
-    <V3PanelActivity view={view} client={panelClient} activate={onPanelActivation} busy={busy} refreshId={statusRequest}
+    <V3PanelActivity view={view} client={panelClient} activate={onPanelActivation} busy={panelBusy} refreshId={statusRequest}
      estimate={positions.length||!view.capital?cycle.estimatedDaily+cycle.estimatedCompound:null} hourly={hourly} partial={partial} earningsEligible={active}/>
    </div>
    <div className="gdp-timing-actions"><span role="status">{checking?'Reading account status…':

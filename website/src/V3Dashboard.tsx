@@ -706,7 +706,7 @@ export default function V3Dashboard(){
    return receipt;
   }finally{inFlight.current=false;setBusy(false);}
  }
- const portfolioTiming=view?.portfolio?<V3CycleCard key={selectionScope+wallet} view={view} busy={busy||reviewRequired||unifiedReadOnly} panelClient={panelClient} onPanelActivation={activatePanel}
+ const portfolioTiming=view?.portfolio?<V3CycleCard key={selectionScope+wallet} view={view} busy={busy||reviewRequired||unifiedReadOnly} panelBusy={busy||Boolean(review)} panelClient={panelClient} onPanelActivation={activatePanel}
   onSupport={()=>navigate('tickets')} onStatus={()=>refresh()} checking={loading} onCheckIn={checkIn} onPositions={()=>navigate('positions')}
   registrationForm={registrationForm} onDeposit={()=>navigate('positions',value,'deposit')}
   sponsorIssue={renewalIssue} onWalletPaidCheckIn={()=>void checkInUnified(true)}
