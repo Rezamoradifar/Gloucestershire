@@ -463,6 +463,14 @@ install_with_available_storage "$WORK" "$REVISION" "${TEST_ROUTE:-single-capital
         self.assertIn("UNIFIED_USING_PRIVATE_INODE_WORKSPACE", result.stdout)
         self.assert_clean()
 
+    def test_server_policy_resume_inherits_the_dashboard_only_host_budget(self):
+        result = self.invoke(TEST_ROUTE='server-policy-test', TEST_OPTION='--resume-site',
+                             TEST_INODES='1494', TEST_KIB='5736244', MOCK_MOUNT='1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("UNIFIED_USING_PRIVATE_INODE_WORKSPACE", result.stdout)
+        self.assertEqual(self.trace.read_text().splitlines()[-1], '--resume-site')
+        self.assert_clean()
+
 
 class PersistentCopyCapacity(unittest.TestCase):
     def test_shared_filesystem_counts_route_site_and_backup_and_leaves_existing_files(self):
@@ -548,6 +556,26 @@ class PersistentCopyCapacity(unittest.TestCase):
             self.assertFalse((stage/'index.html').samefile(previous/'index.html'))
             self.assertEqual((stage/'index.html').read_text(), 'build')
             self.assertEqual((previous/'index.html').read_text(), 'previous')
+
+    def test_resumed_dashboard_counts_new_files_and_reserves_a_manifest_inode(self):
+        spec = util.spec_from_file_location('install_capacity', SOURCE.with_name('check-v3-install-inodes.py'))
+        capacity = util.module_from_spec(spec)
+        spec.loader.exec_module(capacity)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source, previous, stage = (root / name for name in ('build', 'previous', 'stage'))
+            for tree in (source, previous, stage):
+                tree.mkdir()
+            (source/'index.html').write_text('new content')
+            (previous/'index.html').write_text('old content')
+            with patch.object(capacity.os, 'statvfs', return_value=SimpleNamespace(f_favail=1025)):
+                with self.assertRaisesRegex(ValueError, 'required_inodes=1026'):
+                    capacity.copy_release(stage, source, [previous], reserve=capacity.RESUMED_SITE_RESERVE)
+            self.assertEqual(list(stage.iterdir()), [])
+            with patch.object(capacity.os, 'statvfs', return_value=SimpleNamespace(f_favail=1491)):
+                capacity.copy_release(stage, source, [previous], reserve=capacity.RESUMED_SITE_RESERVE)
+            self.assertEqual((stage/'index.html').read_text(), 'new content')
+            self.assertEqual((previous/'index.html').read_text(), 'old content')
 
 
 class WorkerGasInstallation(unittest.TestCase):

@@ -51,7 +51,16 @@ mkdir -m 0700 "$lock_dir" 2>/dev/null || true
 exec 9>"$lock_dir/site.lock"
 flock -n 9 || { echo UNIFIED_SITE_INSTALL_BUSY; exit 1; }
 nginx -t
-work=$(mktemp -d /opt/global-v3-unified-site.XXXXXXXX)
+copy_mode=--copy-shared-tree
+if [[ ${GLOBAL_V3_SERVER_POLICY_RESUME_SITE:-0} == 1 ]]; then
+ [[ $route_name == server-policy-test && $mode == --install-prepared ]] ||
+  { echo UNIFIED_SITE_ONLY_PROFILE_INVALID; exit 1; }
+ checkout=$(pwd -P)
+ work=$(mktemp -d -- "${checkout%/*}/.v10-site-verify.XXXXXXXX")
+ copy_mode=--copy-resumed-site
+else
+ work=$(mktemp -d /opt/global-v3-unified-site.XXXXXXXX)
+fi
 site_root='' stage='' target='' installed=0 target_inode='' previous_id=none
 status_html="$work/status.html"
 publisher="$work/publish.py"
@@ -186,7 +195,7 @@ stage=$(mktemp -d "$site_root/.$route_name-stage.XXXXXXXX")
 if [[ $route_name == server-policy-test ]]; then
  chmod -R u=rwX,go=rX "$dist"
  # Reuse only matching files from the verified previous isolated route.
- python3 scripts/check-v3-install-inodes.py --copy-shared-tree "$stage" "$dist" "$target"
+ python3 scripts/check-v3-install-inodes.py "$copy_mode" "$stage" "$dist" "$target"
 else
  cp -a "$dist/." "$stage/"
  chmod -R u=rwX,go=rX "$stage"

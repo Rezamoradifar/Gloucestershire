@@ -132,10 +132,14 @@ esac''')
         self.assertEqual(list(self.stages.iterdir()), [])
 
     def test_only_server_policy_accepts_dashboard_resume(self):
+        self.env.update(INODES="1494", KIB="5736244")
         result = self.invoke(PIN, "--server-policy", "--resume-site")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("UNIFIED_USING_PRIVATE_INODE_WORKSPACE_BEFORE_CHECKOUT", result.stdout)
         self.assertEqual(self.log.read_text().split()[2:], ["--server-policy", "--resume-site"])
         self.log.unlink()
+        self.assertIn("required_inodes=1502", self.invoke(PIN, "--server-policy").stderr)
+        self.assertFalse(self.log.exists())
         self.assertNotEqual(self.invoke(PIN, "--portfolio", "--resume-site").returncode, 0)
         self.assertFalse(self.log.exists())
 

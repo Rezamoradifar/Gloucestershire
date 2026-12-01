@@ -31,7 +31,7 @@ check_capacity() {
 }
 
 check_site_target() {
-  local work=$1 site_root target
+  local work=$1 host_inodes=${2:-1500} site_root target
   local -a https=(curl -fsS --max-time 15 --noproxy '*' --resolve globaldroptrade.com:443:127.0.0.1)
   nginx -t
   nginx -T > "$work/nginx.conf" 2>/dev/null
@@ -45,7 +45,7 @@ check_site_target() {
   if [[ -e $target || -L $target ]]; then
     python3 scripts/publish-v3-unified-route.py owned "$site_root/.$route_name-stage.check" "$target" website/static/unified-test-status.html none "${profile[@]}"
   fi
-  check_capacity "$site_root" 1500 65536
+  check_capacity "$site_root" "$host_inodes" 65536
 }
 
 # Only read verification is retried, to allow an independent node to reach the receipt block.
@@ -215,10 +215,14 @@ install_and_apply() {
   esac
   # Both locked dependency trees, the fresh npm cache and build output use this filesystem.
   check_capacity "$work" "$build_inodes" 2097152
-  local host_inodes=2000
-  if [[ $route_name == server-policy-test ]]; then host_inodes=1500; fi
-  check_capacity /var/lib "$host_inodes" 65536
-  check_site_target "$work"
+  if [[ $option == --resume-site ]]; then
+    check_site_target "$work" 1026
+  else
+    local host_inodes=2000
+    if [[ $route_name == server-policy-test ]]; then host_inodes=1500; fi
+    check_capacity /var/lib "$host_inodes" 65536
+    check_site_target "$work" 1500
+  fi
   export npm_config_cache="$work/npm-cache"
   npm ci --ignore-scripts --no-audit --no-fund
   npm ci --prefix website --ignore-scripts --no-audit --no-fund
@@ -241,6 +245,10 @@ install_with_available_storage() (
   if [[ $3 == server-policy-test ]]; then
     before_image=1502
     after_image=1500
+    if [[ ${5:-} == --resume-site ]]; then
+      before_image=1026
+      after_image=1024
+    fi
   elif [[ $3 == server-activation-test || ( $3 == portfolio-test && ( ${5:-} == --primary || ${5:-} == --primary-with-commerce || ${5:-} == --primary-site-only ) ) ]]; then
     before_image=2002
     after_image=2000

@@ -11,6 +11,9 @@ import sys
 
 # Leave the same operating headroom required by the existing site preflight.
 RESERVE = 1500
+# A dashboard-only resume keeps its verification scratch on the build filesystem.
+# The destination needs its own headroom plus one inode for the release manifest.
+RESUMED_SITE_RESERVE = 1024 + 1
 
 
 def tree_entries(root):
@@ -47,9 +50,9 @@ def check_copies(pairs):
         check_entries(directory, entries)
 
 
-def check_entries(directory, entries):
+def check_entries(directory, entries, reserve=RESERVE):
     available = os.statvfs(directory).f_favail
-    required = entries + RESERVE
+    required = entries + reserve
     if available < required:
         raise ValueError(f'UNIFIED_INSUFFICIENT_CAPACITY path={directory} free_inodes={available} '
                          f'copy_entries={entries} required_inodes={required}')
@@ -118,7 +121,7 @@ def copy_linked_tree(source, target, links, *, dirs_exist_ok=False):
                         os.chmod(copied, stat.S_IMODE(info.st_mode))
 
 
-def copy_release(destination, source, candidates, *, dependencies_only=False):
+def copy_release(destination, source, candidates, *, dependencies_only=False, reserve=RESERVE):
     source, destination = Path(source), Path(destination)
     link_source = source / 'node_modules' if dependencies_only else source
     if (source.is_symlink() or not source.is_dir() or link_source.is_symlink()
@@ -130,7 +133,7 @@ def copy_release(destination, source, candidates, *, dependencies_only=False):
     links = plan_dependency_links(link_source, roots, directory.stat().st_dev)
     # Count only entries that allocate new inodes. Never change a shared file
     # after staging it. Both source releases remain independently usable.
-    check_entries(directory, tree_entries(source) - len(links) - int(destination.exists()))
+    check_entries(directory, tree_entries(source) - len(links) - int(destination.exists()), reserve)
     if dependencies_only:
         destination.mkdir(exist_ok=True)
         entries = [str(entry) for entry in source.iterdir() if entry != link_source]
@@ -150,8 +153,9 @@ def copy_with_shared_dependencies(destination, source, candidates):
 if __name__ == '__main__':
     args = sys.argv[1:]
     try:
-        if len(args) >= 3 and args[0] in ('--copy-shared-dependencies', '--copy-shared-tree'):
-            copy_release(args[1], args[2], args[3:], dependencies_only=args[0] == '--copy-shared-dependencies')
+        if len(args) >= 3 and args[0] in ('--copy-shared-dependencies', '--copy-shared-tree', '--copy-resumed-site'):
+            copy_release(args[1], args[2], args[3:], dependencies_only=args[0] == '--copy-shared-dependencies',
+                         reserve=RESUMED_SITE_RESERVE if args[0] == '--copy-resumed-site' else RESERVE)
         elif not args or len(args) % 2:
             sys.exit('Usage: check-v3-install-inodes.py DESTINATION SOURCE [DESTINATION SOURCE ...]')
         else:

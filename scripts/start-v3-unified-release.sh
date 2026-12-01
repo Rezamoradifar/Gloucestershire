@@ -22,7 +22,7 @@ apply_checkout() {
 }
 
 install_from_github() (
-  local parent=$1 sha=$2 stage='' image='' inodes kib bootstrap tool private=0
+  local parent=$1 sha=$2 stage='' image='' inodes kib bootstrap tool private=0 host_inodes=1502
   shift 2
   trap '[[ -z $image ]] || rm -f -- "$image"; [[ -z $stage ]] || rm -rf --one-file-system -- "$stage"' EXIT
   trap 'exit 129' HUP
@@ -34,11 +34,12 @@ install_from_github() (
     if (( inodes < 95000 )); then
       kib=$(df -Pk -- "$parent" | awk 'NR==2 {print $4}')
       [[ $kib =~ ^[0-9]+$ ]] || { echo UNIFIED_FILESYSTEM_USAGE_UNAVAILABLE >&2; exit 1; }
-      # The private build consumes two host entries. Each release copy checks
-      # its actual new entries against the 1500-inode host reserve.
-      if (( inodes < 1502 || kib < 4194304 )); then
-        printf 'UNIFIED_INSUFFICIENT_CAPACITY path=%s free_inodes=%s required_inodes=1502 free_KiB=%s required_KiB=4194304\n' \
-          "$parent" "$inodes" "$kib" >&2
+      # The private build consumes two host entries. A dashboard-only resume
+      # stages one static copy and does not allocate worker, API or state files.
+      if [[ ${2:-} == --resume-site ]]; then host_inodes=1026; fi
+      if (( inodes < host_inodes || kib < 4194304 )); then
+        printf 'UNIFIED_INSUFFICIENT_CAPACITY path=%s free_inodes=%s required_inodes=%s free_KiB=%s required_KiB=4194304\n' \
+          "$parent" "$inodes" "$host_inodes" "$kib" >&2
         exit 1
       fi
       for tool in fallocate mkfs.ext4 unshare mount; do
