@@ -182,6 +182,9 @@ for root,dirs,files in os.walk(sys.argv[1],followlinks=False):
   if not (stat.S_ISDIR(st.st_mode) or stat.S_ISREG(st.st_mode)):
    raise SystemExit('UNIFIED_SITE_BUILD_UNSAFE_FILE')
 PYCODE
+if [[ $route_name == server-policy-test ]]; then
+ python3 scripts/check-v3-install-inodes.py "$site_root" "$dist"
+fi
 stage=$(mktemp -d "$site_root/.$route_name-stage.XXXXXXXX")
 cp -a "$dist/." "$stage/"
 chmod -R u=rwX,go=rX "$stage"

@@ -1,6 +1,11 @@
 """Check the capacity for release copies on their actual destination filesystems."""
+import filecmp
+from functools import lru_cache
 import os
 from pathlib import Path
+import shutil
+import stat
+import subprocess
 import sys
 
 
@@ -39,18 +44,109 @@ def check_copies(pairs):
         mounts[device][1] += counts[source]
 
     for directory, entries in mounts.values():
-        available = os.statvfs(directory).f_favail
-        required = entries + RESERVE
-        if available < required:
-            raise ValueError(f'UNIFIED_INSUFFICIENT_CAPACITY path={directory} free_inodes={available} '
-                             f'copy_entries={entries} required_inodes={required}')
+        check_entries(directory, entries)
+
+
+def check_entries(directory, entries):
+    available = os.statvfs(directory).f_favail
+    required = entries + RESERVE
+    if available < required:
+        raise ValueError(f'UNIFIED_INSUFFICIENT_CAPACITY path={directory} free_inodes={available} '
+                         f'copy_entries={entries} required_inodes={required}')
+
+
+def plan_dependency_links(source, roots, device):
+    owner = os.geteuid()
+
+    @lru_cache(maxsize=None)
+    def trusted_directory(directory, root):
+        try:
+            info = directory.lstat()
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        return (stat.S_ISDIR(info.st_mode) and info.st_uid == owner and not info.st_mode & 0o022
+                and (directory == root or trusted_directory(directory.parent, root)))
+
+    links = {}
+    for directory, _, filenames in os.walk(source):
+        for filename in filenames:
+            original = Path(directory) / filename
+            info = original.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_mode & 0o022:
+                continue
+            relative = original.relative_to(source)
+            for root in roots:
+                candidate = root / relative
+                try:
+                    available = candidate.lstat()
+                except (FileNotFoundError, NotADirectoryError):
+                    continue
+                if (stat.S_ISREG(available.st_mode) and available.st_dev == device
+                        and available.st_uid == info.st_uid and available.st_gid == info.st_gid
+                        and available.st_mode == info.st_mode and available.st_size == info.st_size
+                        and trusted_directory(candidate.parent, root)
+                        and (candidate == original or filecmp.cmp(original, candidate, shallow=False))):
+                    links[original] = candidate
+                    break
+    return links
+
+
+def copy_with_shared_dependencies(destination, source, candidates):
+    source, destination = Path(source), Path(destination)
+    parent = destination.parent
+    dependencies = source / 'node_modules'
+    if (source.is_symlink() or not source.is_dir() or dependencies.is_symlink()
+            or not dependencies.is_dir() or destination.is_symlink()
+            or (destination.exists() and (not destination.is_dir() or any(destination.iterdir())))):
+        raise ValueError('Unsafe release copy paths')
+    roots = [path.resolve() for path in map(Path, candidates) if path.is_dir() and not path.is_symlink()]
+    directory = destination if destination.exists() else parent
+    links = plan_dependency_links(dependencies, roots, directory.stat().st_dev)
+    # Only new inodes count toward the copy budget. Directories, symlinks,
+    # and files that cannot be shared keep their normal cost.
+    check_entries(directory, tree_entries(source) - len(links))
+    destination.mkdir(exist_ok=True)
+    entries = [str(entry) for entry in source.iterdir() if entry != dependencies]
+    if entries:
+        subprocess.run(['cp', '-a', '--', *entries, str(destination)], check=True)
+
+    def copy_file(src, dst):
+        existing = links.get(Path(src))
+        if existing is not None:
+            os.link(existing, dst, follow_symlinks=False)
+            return dst
+        shutil.copyfile(src, dst)
+        if os.geteuid() == 0:
+            info = os.stat(src, follow_symlinks=False)
+            os.chown(dst, info.st_uid, info.st_gid)
+        shutil.copystat(src, dst)
+        return dst
+
+    target = destination / 'node_modules'
+    shutil.copytree(dependencies, target, symlinks=True, copy_function=copy_file)
+    if os.geteuid() == 0:
+        for directory, folders, filenames in os.walk(dependencies):
+            root = Path(directory)
+            for path in (root, *(root / name for name in folders + filenames if (root / name).is_symlink())):
+                info = path.lstat()
+                copied = target / path.relative_to(dependencies)
+                owner = copied.lstat()
+                if (owner.st_uid, owner.st_gid) != (info.st_uid, info.st_gid):
+                    os.chown(copied, info.st_uid, info.st_gid, follow_symlinks=False)
+                    if stat.S_ISDIR(info.st_mode):
+                        os.chmod(copied, stat.S_IMODE(info.st_mode))
+    shutil.copystat(source, destination, follow_symlinks=False)
+    print(f'UNIFIED_SHARED_RUNTIME_FILES={len(links)}')
 
 
 if __name__ == '__main__':
     args = sys.argv[1:]
-    if not args or len(args) % 2:
-        sys.exit('Usage: check-v3-install-inodes.py DESTINATION SOURCE [DESTINATION SOURCE ...]')
     try:
-        check_copies(zip(args[::2], args[1::2]))
-    except (OSError, ValueError) as error:
+        if len(args) >= 3 and args[0] == '--copy-shared-dependencies':
+            copy_with_shared_dependencies(args[1], args[2], args[3:])
+        elif not args or len(args) % 2:
+            sys.exit('Usage: check-v3-install-inodes.py DESTINATION SOURCE [DESTINATION SOURCE ...]')
+        else:
+            check_copies(zip(args[::2], args[1::2]))
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

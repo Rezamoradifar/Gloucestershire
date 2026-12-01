@@ -454,6 +454,41 @@ class PersistentCopyCapacity(unittest.TestCase):
             self.assertFalse((root/'pending').exists())
             self.assertEqual((source/'assets'/'a').read_text(), 'kept')
 
+    def test_exact_immutable_dependencies_reuse_inodes_before_copying(self):
+        spec = util.spec_from_file_location('install_capacity', SOURCE.with_name('check-v3-install-inodes.py'))
+        capacity = util.module_from_spec(spec)
+        spec.loader.exec_module(capacity)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / 'build'
+            deps = source / 'node_modules' / 'package'
+            deps.mkdir(parents=True)
+            source.chmod(0o755)
+            installed = root / 'installed' / 'node_modules'
+            (installed / 'package').mkdir(parents=True)
+            for name in ['same.js', 'different.js', 'writable.js']:
+                (deps / name).write_text('input')
+                (installed / 'package' / name).write_text('input')
+            (installed / 'package' / 'different.js').write_text('other')
+            (installed / 'package' / 'writable.js').chmod(0o666)
+            (deps / 'symlink').symlink_to('same.js')
+            (source / '.release').write_text('pinned')
+            destination = root / 'staged'
+            required = capacity.RESERVE + capacity.tree_entries(source) - 1
+            with patch.object(capacity.os, 'statvfs', return_value=SimpleNamespace(f_favail=required-1)):
+                with self.assertRaisesRegex(ValueError, 'UNIFIED_INSUFFICIENT_CAPACITY'):
+                    capacity.copy_with_shared_dependencies(destination, source, [installed])
+            self.assertFalse(destination.exists())
+            with patch.object(capacity.os, 'statvfs', return_value=SimpleNamespace(f_favail=required)):
+                capacity.copy_with_shared_dependencies(destination, source, [installed])
+            staged = destination / 'node_modules' / 'package'
+            self.assertTrue((staged/'same.js').samefile(installed/'package'/'same.js'))
+            for name in ['different.js', 'writable.js']:
+                self.assertFalse((staged/name).samefile(installed/'package'/name))
+                self.assertEqual((staged/name).read_text(), 'input')
+            self.assertTrue((staged/'symlink').is_symlink())
+            self.assertEqual((destination/'.release').read_text(), 'pinned')
+            self.assertEqual(destination.stat().st_mode & 0o777, 0o755)
 
 
 class WorkerGasInstallation(unittest.TestCase):

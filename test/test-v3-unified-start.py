@@ -21,14 +21,25 @@ class PinnedBootstrap(unittest.TestCase):
         self.stages.mkdir()
         self.log = self.root / "apply.log"
         self.env = dict(os.environ, PATH=f"{self.tools}{os.pathsep}{os.environ['PATH']}",
-                        RECEIVED_SHA=PIN, APPLY_LOG=str(self.log), APPLY_STATUS="0")
+                        RECEIVED_SHA=PIN, APPLY_LOG=str(self.log), APPLY_STATUS="0",
+                        INODES="95000", KIB="5770732", BOOT_LOG=str(self.root / "boot.log"))
         self.mock("id", 'echo 0')
         self.mock("hostname", 'echo vps-luna-2585')
         # Redirect only the temp allocation requested by the production entry point.
-        self.mock("mktemp", f'''test "$3" = "/opt/global-v3-unified-run.XXXXXXXX"
-exec /usr/bin/mktemp -d -- {shlex.quote(str(self.stages))}/global-v3-unified-run.XXXXXXXX''')
+        self.mock("mktemp", f'''case "${{!#}}" in
+  /opt/global-v3-unified-run.XXXXXXXX) exec /usr/bin/mktemp -d -- {shlex.quote(str(self.stages))}/global-v3-unified-run.XXXXXXXX ;;
+  /opt/global-v3-unified-image.XXXXXXXX) exec /usr/bin/mktemp -- {shlex.quote(str(self.stages))}/global-v3-unified-image.XXXXXXXX ;;
+  *) exit 92 ;;
+esac''')
+        self.mock("df", '''value=$INODES
+if [[ $1 == -Pk ]]; then value=$KIB; fi
+printf 'Filesystem total used available\\nfixture 0 0 %s\\n' "$value"''')
+        self.mock("fallocate", 'printf "%s\\n" image >> "$BOOT_LOG"')
+        self.mock("mkfs.ext4", 'printf "%s\\n" ext4 >> "$BOOT_LOG"')
+        self.mock("unshare", '[[ $1 == --mount && $5 == --kill-child && $6 == -- ]]; shift 6; exec "$@"')
+        self.mock("mount", '[[ -f $5 && -d $6 ]]; printf "%s\\n" mount >> "$BOOT_LOG"')
         self.mock("git", '''case " $* " in
-  *" init "*) mkdir -p -- "${!#}/.git" ;;
+  *" init "*) printf "%s\\n" checkout >> "$BOOT_LOG"; mkdir -p -- "${!#}/.git" ;;
   *" fetch "*) [[ " $* " == *" https://github.com/Rezamoradifar/Gloucestershire.git "* &&
                   " $* " == *" --depth=1 "* ]] ;;
   *" rev-parse "*) echo "$RECEIVED_SHA" ;;
@@ -109,6 +120,28 @@ esac''')
         self.log.unlink()
         self.assertNotEqual(self.invoke(PIN, "--single-capital", "--primary-with-commerce").returncode, 0)
         self.assertFalse(self.log.exists())
+
+    def test_server_policy_fits_reported_host_by_mounting_before_checkout(self):
+        self.env.update(INODES="3140", APPLY_STATUS="42")
+        result = self.invoke(PIN, "--server-policy", "--deploy-testnet")
+        self.assertEqual(result.returncode, 42, result.stderr)
+        self.assertIn("UNIFIED_USING_PRIVATE_INODE_WORKSPACE_BEFORE_CHECKOUT", result.stdout)
+        self.assertEqual(Path(self.env["BOOT_LOG"]).read_text().splitlines(),
+                         ["image", "ext4", "mount", "checkout"])
+        self.assertEqual(self.log.read_text().split()[2:], ["--server-policy", "--deploy-testnet"])
+        self.assertEqual(list(self.stages.iterdir()), [])
+
+    def test_server_policy_rejects_an_actual_shortfall_before_allocating_resources(self):
+        for limits in [dict(INODES="1921"), dict(INODES="3140", KIB="4194303")]:
+            with self.subTest(limits=limits):
+                self.env.update(INODES="95000", KIB="5770732")
+                self.env.update(limits)
+                result = self.invoke(PIN, "--server-policy", "--deploy-testnet")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("UNIFIED_INSUFFICIENT_CAPACITY path=/opt", result.stderr)
+                self.assertFalse(Path(self.env["BOOT_LOG"]).exists())
+                self.assertFalse(self.log.exists())
+                self.assertEqual(list(self.stages.iterdir()), [])
 
 
 if __name__ == "__main__":

@@ -66,8 +66,17 @@ if [[ ! -e $release && ! -L $release ]]; then
   printf '%s\n' "$sha" > "$code/.release"
   chmod -R u=rwX,go=rX "$code"
   if [[ -n $private_code ]]; then
-    python3 scripts/check-v3-install-inodes.py "$root" "$code"
-    cp -a -- "$code" "$work/code"
+    if [[ ${profile[0]:-} == --server-policy ]]; then
+      candidates=(/opt/globaldroptrade-api/current/node_modules)
+      keeper=$(systemctl show --property=WorkingDirectory --value global-v3-portfolio-keeper-testnet.service 2>/dev/null || true)
+      if [[ $keeper =~ ^/opt/global-v3-portfolio-worker/[a-f0-9]{40}$ ]]; then
+        candidates+=("$keeper/node_modules")
+      fi
+      python3 scripts/check-v3-install-inodes.py --copy-shared-dependencies "$work/code" "$code" "${candidates[@]}"
+    else
+      python3 scripts/check-v3-install-inodes.py "$root" "$code"
+      cp -a -- "$code" "$work/code"
+    fi
   fi
   mv -T "$work/code" "$release"
 fi

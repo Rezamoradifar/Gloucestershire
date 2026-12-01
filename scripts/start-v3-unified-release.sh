@@ -3,15 +3,9 @@
 set -Eeuo pipefail
 umask 077
 
-install_from_github() (
-  local parent=$1 sha=$2 stage checkout fetched
+apply_checkout() {
+  local stage=$1 sha=$2 checkout fetched
   shift 2
-  stage=$(mktemp -d -- "$parent/global-v3-unified-run.XXXXXXXX")
-  trap 'rm -rf --one-file-system -- "$stage"' EXIT
-  trap 'exit 129' HUP
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
-
   checkout="$stage/release"
   export GIT_TERMINAL_PROMPT=0
   git -c core.hooksPath=/dev/null init --quiet -- "$checkout"
@@ -25,6 +19,51 @@ install_from_github() (
   git -C "$checkout" -c core.hooksPath=/dev/null checkout --quiet --detach "$sha"
   cd -- "$checkout"
   bash scripts/apply-v3-unified-testnet.sh "$sha" "$@"
+}
+
+install_from_github() (
+  local parent=$1 sha=$2 stage='' image='' inodes kib bootstrap tool private=0
+  shift 2
+  trap '[[ -z $image ]] || rm -f -- "$image"; [[ -z $stage ]] || rm -rf --one-file-system -- "$stage"' EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  if [[ ${1:-} == --server-policy ]]; then
+    inodes=$(df -Pi -- "$parent" | awk 'NR==2 {print $4}')
+    [[ $inodes =~ ^[0-9]+$ ]] || { echo UNIFIED_FILESYSTEM_USAGE_UNAVAILABLE >&2; exit 1; }
+    if (( inodes < 95000 )); then
+      kib=$(df -Pk -- "$parent" | awk 'NR==2 {print $4}')
+      [[ $kib =~ ^[0-9]+$ ]] || { echo UNIFIED_FILESYSTEM_USAGE_UNAVAILABLE >&2; exit 1; }
+      if (( inodes < 2002 || kib < 4194304 )); then
+        printf 'UNIFIED_INSUFFICIENT_CAPACITY path=%s free_inodes=%s required_inodes=2002 free_KiB=%s required_KiB=4194304\n' \
+          "$parent" "$inodes" "$kib" >&2
+        exit 1
+      fi
+      for tool in fallocate mkfs.ext4 unshare mount; do
+        command -v "$tool" >/dev/null || { echo "UNIFIED_REQUIRED_COMMAND_MISSING_$tool" >&2; exit 1; }
+      done
+      bootstrap=$(realpath -e -- "${BASH_SOURCE[0]}")
+      private=1
+    fi
+  fi
+
+  stage=$(mktemp -d -- "$parent/global-v3-unified-run.XXXXXXXX")
+  if (( private )); then
+    # Leave only the mountpoint and image on the host. Fetch into the private filesystem.
+    image=$(mktemp -- "$parent/global-v3-unified-image.XXXXXXXX")
+    fallocate -l 3G -- "$image"
+    mkfs.ext4 -q -F -m 0 -N 131072 -E nodiscard "$image"
+    echo UNIFIED_USING_PRIVATE_INODE_WORKSPACE_BEFORE_CHECKOUT
+    unshare --mount --propagation private --fork --kill-child -- bash -ceu '
+      stage=$1 image=$2 bootstrap=$3; shift 3
+      mount -t ext4 -o loop,nodev,nosuid "$image" "$stage"
+      chmod 0700 -- "$stage"
+      source "$bootstrap"
+      apply_checkout "$stage" "$@"
+    ' bash "$stage" "$image" "$bootstrap" "$sha" "$@"
+  else
+    apply_checkout "$stage" "$sha" "$@"
+  fi
 )
 
 main() {

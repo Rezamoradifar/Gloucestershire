@@ -156,13 +156,17 @@ if [[ "$commerce_before" == "$commerce_target" && "$community_before" == "$commu
  echo "COMMERCE_API_ALREADY_INSTALLED=$GLOBAL_COMMERCE_EXPECTED_SHA"; exit 0
 fi
 # An already-installed API returned above. Only an upgrade copies the active release.
-if [[ ${GLOBAL_V3_HISTORY_REQUIRED:-optional} == portfolio || ${GLOBAL_V3_HISTORY_REQUIRED:-optional} == server-activation || ${GLOBAL_V3_HISTORY_REQUIRED:-optional} == server-policy ]]; then
+if [[ ${GLOBAL_V3_HISTORY_REQUIRED:-optional} == portfolio || ${GLOBAL_V3_HISTORY_REQUIRED:-optional} == server-activation ]]; then
  python3 scripts/check-v3-install-inodes.py "$commerce_releases" "$commerce_previous"
 fi
 commerce_release=$(mktemp -d "$commerce_releases/commerce.XXXXXX")
 # Until the switch, only this invocation owns the incomplete release.
 trap 'rm -rf -- "$commerce_stage" "$commerce_release"' EXIT
-cp -a -- "$commerce_previous/." "$commerce_release/"
+if [[ ${GLOBAL_V3_HISTORY_REQUIRED:-optional} == server-policy ]]; then
+ python3 scripts/check-v3-install-inodes.py --copy-shared-dependencies "$commerce_release" "$commerce_previous" "$commerce_previous/node_modules"
+else
+ cp -a -- "$commerce_previous/." "$commerce_release/"
+fi
 chmod 755 "$commerce_release"
 install -m 644 server/trades-api.mjs "$commerce_release/server/trades-api.mjs"
 install -m 644 server/community.mjs server/commerce-ebay.mjs server/trading-activity.mjs "$commerce_release/server/"
