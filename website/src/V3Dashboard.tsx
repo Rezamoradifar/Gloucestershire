@@ -485,7 +485,7 @@ export default function V3Dashboard(){
    ?'Renew the 24-hour activity window if a sponsor covers the network fee? Your wallet pays zero.'
    :'Record activity on chain and pay the network fee from your wallet? This renews your 24-hour activity window.'))return;
   const p=getWalletProvider();if(!p){setError('Wallet disconnected.');return;}
-  inFlight.current=true;setBusy(true);setError('');setNotice('Checking test account activity…');setTxHash('');setTransactionProgress(null);
+  inFlight.current=true;setBusy(true);setError('');setSponsorIssue(null);setNotice('Checking test account activity…');setTxHash('');setTransactionProgress(null);
   const tracker=new V3PersistentTransactionTracker(reviewScope!);let progressHash:string|undefined;
   const report=(detail:V3TransactionProgress)=>{
    tracker.record(detail);

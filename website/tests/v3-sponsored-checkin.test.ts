@@ -29,9 +29,9 @@ function fixture(sponsorable:boolean|Record<string,unknown>,change:Record<string
 }
 afterEach(()=>{vi.unstubAllGlobals();vi.clearAllMocks();});
 describe('sponsored portfolio activity',()=>{
- it('does not open the wallet or submit anything when there is no sponsorship',async()=>{
-  const {request,relay,send}=fixture(false);
-  await expect(send()).rejects.toThrow('A funded sponsor is required');
+ it.each([false,{Sponsorable:false}])('does not open the wallet or submit anything when sponsorship is denied (%o)',async quote=>{
+  const {request,relay,send}=fixture(quote);
+  await expect(send()).rejects.toThrow('did not approve this renewal');
   expect(request).not.toHaveBeenCalled();
   expect(relay).toHaveBeenCalledTimes(1);
   expect(confirmV3Transaction).not.toHaveBeenCalled();
@@ -41,10 +41,10 @@ describe('sponsored portfolio activity',()=>{
   await send();
   expect(confirmV3Transaction).toHaveBeenCalledOnce();
  });
- it.each([{Sponsorable:false},{sponsorable:false,Sponsorable:true},{Sponsorable:'true'},{}])(
+ it.each([{sponsorable:false,Sponsorable:true},{Sponsorable:'true'},{}])(
   'stops ambiguous or missing sponsor approvals before signing',async quote=>{
    const {request,send}=fixture(quote);
-   await expect(send()).rejects.toThrow('A funded sponsor is required');
+   await expect(send()).rejects.toThrow('invalid approval');
    expect(request).not.toHaveBeenCalled();
  });
  it('submits only the member-signed zero-fee call and verifies its own hash',async()=>{
