@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>Global V10 keeper setup</title>
+<style>
+body{margin:0;background:#0d1627;color:#e8f1ff;font:16px/1.5 system-ui,sans-serif}
+main{max-width:29rem;margin:10vh auto;padding:1.5rem}
+section{padding:1.4rem;background:#17283f;border:1px solid #354a63;border-radius:1rem}
+h1{font-size:1.65rem;line-height:1.2;margin:.2rem 0 1rem}
+button{display:block;width:100%;margin:.65rem 0;padding:.85rem;border:0;border-radius:.6rem;
+background:#9ee6ff;color:#0d2032;font:600 1rem system-ui;cursor:pointer}
+button:disabled{opacity:.42;cursor:default}
+code{overflow-wrap:anywhere;font-size:.81rem}
+small{color:#bac9dc}
+#status{min-height:3em}
+</style>
+</head>
+<body>
+<main><section>
+<small>BNB Testnet · 97</small>
+<h1>V10 keeper setup</h1>
+<p>Open in your manager wallet browser. Approve permissions and funding in the wallet.</p>
+<p><small>Keeper</small><br><code>0x56c539aC8b96904723187F71D4c6C5003722eba9</code></p>
+<button id="connect">Connect manager wallet</button>
+<button id="grant" disabled>1. Grant earnings permission</button>
+<button id="fund" disabled>2. Send 0.01 tBNB to keeper</button>
+<p id="status" role="status" aria-live="polite">Connect to check the current status.</p>
+</section></main>
+<script type="module">
+const manager = '0x5bC282A45A8a1d7D9b915f04fC1D4031156d7632';
+const vault = '0x1177E8725b8F233F5dAB6D60c0393dC49938eAF7';
+const keeper = '0x56c539aC8b96904723187F71D4c6C5003722eba9';
+const role = '2c4459d4682942a43b3d49ade854100df35248a07827e6fb1d4c04267239775d';
+const keeperArg = keeper.slice(2).toLowerCase().padStart(64, '0');
+const minBalance = 1_000_000_000_000_000n;
+const $ = id => document.getElementById(id);
+const rpc = (method, params = []) => provider.request({method, params});
+const same = (left, right) => left?.toLowerCase() === right.toLowerCase();
+const show = text => { $('status').textContent = text; };
+const journalKey = 'global-v10-keeper:' + vault + ':' + keeper;
+let provider, busy = false, connected = false;
+
+async function checkWallet() {
+ if (BigInt(await rpc('eth_chainId')) !== 97n) throw Error('Select BNB Testnet (chain 97).');
+ const accounts = await rpc('eth_accounts');
+ if (!same(accounts?.[0], manager)) throw Error('Select the manager account ending in 7632.');
+}
+
+async function readiness() {
+ await checkWallet();
+ const [allowed, balance] = await Promise.all([
+  rpc('eth_call', [{to:vault, data:'0x91d14854' + role + keeperArg}, 'latest']),
+  rpc('eth_getBalance', [keeper, 'latest'])
+ ]);
+ if (!/^0x0{63}[01]$/i.test(allowed)) throw Error('The V10 role could not be verified.');
+ return {granted:BigInt(allowed) === 1n, funded:BigInt(balance) >= minBalance};
+}
+
+async function refresh() {
+ const {granted, funded} = await readiness();
+ const pending = JSON.parse(localStorage.getItem(journalKey));
+ if ((pending?.action === 'grant' && granted) || (pending?.action === 'fund' && funded)) {
+  localStorage.removeItem(journalKey);
+ } else if (pending?.hash) {
+  const receipt = await rpc('eth_getTransactionReceipt', [pending.hash]);
+  if (same(receipt?.transactionHash, pending.hash) && receipt.status === '0x0') localStorage.removeItem(journalKey);
+ }
+ const waiting = localStorage.getItem(journalKey) !== null;
+ $('grant').disabled = busy || granted || waiting;
+ $('fund').disabled = busy || !granted || funded || waiting;
+ if (granted && funded) show('Keeper ready. The VPS is finishing the dashboard installation.');
+ else if (waiting) show('Waiting for confirmation. Check the transaction in your wallet.');
+ else if (granted) show('Permission confirmed. Send test tBNB to finish.');
+ else show('Confirm the earnings permission in your wallet.');
+}
+
+function stop(error) {
+ $('grant').disabled = $('fund').disabled = true;
+ show(error instanceof Error ? error.message : 'Wallet or network unavailable. Check your wallet and reconnect.');
+}
+
+async function connect() {
+ if (busy) return;
+ if (location.origin !== 'https://globaldroptrade.com') return stop(Error('Open the setup link on globaldroptrade.com.'));
+ const candidates = [window.safepalProvider, ...(window.ethereum?.providers ?? []), window.ethereum];
+ provider = candidates.find(candidate => typeof candidate?.request === 'function');
+ if (!provider) return stop(Error('Open this link inside SafePal or your wallet browser.'));
+ try {
+  busy = true;
+  await rpc('eth_requestAccounts');
+  if (BigInt(await rpc('eth_chainId')) !== 97n) {
+   try { await rpc('wallet_switchEthereumChain', [{chainId:'0x61'}]); }
+   catch (error) {
+    if (error?.code !== 4902) throw error;
+    await rpc('wallet_addEthereumChain', [{chainId:'0x61', chainName:'BNB Testnet',
+     rpcUrls:['https://bsc-testnet-dataseed.bnbchain.org'],
+     nativeCurrency:{name:'Test BNB', symbol:'tBNB', decimals:18},
+     blockExplorerUrls:['https://testnet.bscscan.com']}]);
+   }
+  }
+  busy = false;
+  connected = true;
+  await refresh();
+ } catch (error) { connected = false; stop(error); }
+ finally { busy = false; }
+}
+
+async function send(action) {
+ if (!connected || busy) return;
+ busy = true;
+ $('grant').disabled = $('fund').disabled = true;
+ let requested = false;
+ try {
+  const {granted, funded} = await readiness();
+  if (localStorage.getItem(journalKey) !== null) return;
+  if (action === 'grant' ? granted : !granted || funded) return;
+  const transaction = action === 'grant'
+   ? {from:manager, to:vault, value:'0x0', data:'0x2f2ff15d' + role + keeperArg}
+   : {from:manager, to:keeper, value:'0x2386f26fc10000'};
+  await rpc('eth_estimateGas', [transaction]);
+  await checkWallet();
+  localStorage.setItem(journalKey, JSON.stringify({action}));
+  requested = true;
+  const hash = await rpc('eth_sendTransaction', [transaction]);
+  if (!/^0x[0-9a-f]{64}$/i.test(hash)) throw Error('Wallet response uncertain. Check your transaction history.');
+  localStorage.setItem(journalKey, JSON.stringify({action, hash}));
+  show('Transaction submitted. Waiting for confirmation.');
+ } catch (error) {
+  if (requested && error?.code === 4001) localStorage.removeItem(journalKey);
+  if (error?.code === 4001) show('Wallet confirmation cancelled.');
+  else stop(error);
+ } finally { busy = false; }
+}
+
+$('connect').onclick = connect;
+$('grant').onclick = () => send('grant');
+$('fund').onclick = () => send('fund');
+setInterval(() => { if (connected && !busy) refresh().catch(stop); }, 4000);
+</script>
+</body>
+</html>
