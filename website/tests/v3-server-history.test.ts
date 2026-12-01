@@ -1,6 +1,6 @@
 import {describe,expect,it,vi} from 'vitest';
 import {Interface,parseEther} from 'ethers';
-import {readServerHistoryPage,readServerWithdrawals,searchServerHistory} from '../src/v3-server-history';
+import {readServerHistoryPage,readServerRecentDeposits,readServerWithdrawals,searchServerHistory} from '../src/v3-server-history';
 import {V3_ABI} from '../src/v3-chain';
 import {V3_TEST_TOKEN,type V3SiteReleaseConfig} from '../src/v3-site-config';
 import type {V3SearchProgress} from '../src/v3-history-search';
@@ -29,6 +29,36 @@ function fixture(fn:(params:URLSearchParams)=>unknown|Response){
  return {wallet,config,signal:new AbortController().signal,fetcher};
 }
 describe('server-backed portfolio history',()=>{
+ it('checks a fresh confirmed head for live deposits and requests only that wallet’s deposit events',async()=>{
+  let head=anchor.block;
+  const req=fixture(params=>{
+   const current={...identity,anchor:{...anchor,block:head,hash:hash(head)}};
+   if(!params.has('from')){
+    expect(params.has('anchor')).toBe(false);
+    return {...current,range:{from:anchor.firstBlock,to:head},logs:[],requestIds:[]};
+   }
+   expect(params.get('anchor')).toBe(String(head));
+   expect(params.get('hash')).toBe(hash(head));
+   expect(params.get('category')).toBe('deposits');
+   expect(params.get('from')).toBe(String(head-1999));
+   expect(params.get('to')).toBe(String(head));
+   return {...current,range:{from:head-999,to:head},logs:head===anchor.block?[]:[deposit(wallet,head)],requestIds:[]};
+  });
+  expect((await readServerRecentDeposits(req)).items).toEqual([]);
+  head++;
+  const updated=await readServerRecentDeposits(req);
+  expect(updated.range).toEqual({from:head-999,to:head});
+  expect(updated.items.map(item=>[item.block,item.transaction,item.category])).toEqual([[head,hash(7),'deposits']]);
+  expect(req.fetcher).toHaveBeenCalledTimes(4);
+ });
+ it('rejects events outside the deposit category and records from another wallet',async()=>{
+  const data=deposit(wallet,4000);
+  const checkIn={...data,...iface.encodeEventLog(iface.getEvent('CheckIn')!,[wallet,1800000000n])};
+  for(const log of [checkIn,deposit(network,4000)]){
+   const req=fixture(params=>params.has('from')?{...bootstrap,range:{from:2102,to:4101},logs:[log]}:bootstrap);
+   await expect(readServerRecentDeposits(req)).rejects.toThrow();
+  }
+ });
  it('scans contiguous server-confirmed ranges even when the server narrows its request',async()=>{
   const ranges:number[][]=[],req=fixture(p=>{
    if(!p.has('from'))return bootstrap;
