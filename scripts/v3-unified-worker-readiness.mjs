@@ -3,7 +3,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {getAddress, ZeroAddress} from 'ethers';
 
-import {PORTFOLIO_PROFILE,UNIFIED_PROFILE} from './v3-unified-release-pins.mjs';
+import {PORTFOLIO_PROFILE,SERVER_POLICY_PROFILE,UNIFIED_PROFILE} from './v3-unified-release-pins.mjs';
 
 export function siteWorkerSource(siteSha,profile) {
   if (process.env.GLOBAL_V3_PRIMARY_SITE_ONLY !== '1') return siteSha;
@@ -41,6 +41,8 @@ export function verifyActiveWorker(expected,profile=UNIFIED_PROFILE) {
   }
   if (ready.gasReady === false && profile === UNIFIED_PROFILE)
     throw Error('UNIFIED_SITE_WORKER_NEEDS_TEST_GAS');
+  if(profile===SERVER_POLICY_PROFILE&&(ready.gasReady!==true||ready.roleReady!==true))
+    throw Error('UNIFIED_SITE_POLICY_KEEPER_NOT_READY');
   execFileSync('systemctl', ['is-active', '--quiet', profile.timer], {stdio: 'ignore'});
   return ready;
 }

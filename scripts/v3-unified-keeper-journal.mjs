@@ -86,9 +86,10 @@ export function openUnifiedJournal(directory){
  function archiveConfirmed(hash){
   const current=read();
   if(current?.hash!==hash||current.status!=='CONFIRMED'||
-     !['accrueDaily','accrueReinvestmentPage'].includes(current.method))
+     !['accrueDaily','accrueReinvestmentPage','setServerActivity'].includes(current.method))
    throw Error('UNIFIED_JOURNAL_STATE_MISMATCH');
-  fs.renameSync(filename,path.join(directory,'last-confirmed-accrual.json'));
+  const name=current.method==='setServerActivity'?'last-confirmed-activity.json':'last-confirmed-accrual.json';
+  fs.renameSync(filename,path.join(directory,name));
   syncDirectory();
  }
  function close(){

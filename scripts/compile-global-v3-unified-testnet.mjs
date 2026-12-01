@@ -243,6 +243,59 @@ export function compilePortfolioTestnet(){
  return compile(sources,file,'GlobalV3PortfolioTestnet',SINGLE_CAPITAL_BOOK,'SingleCapitalBook');
 }
 
+export function compileServerActivationTestnet(){
+ const sources=portfolioSources();
+ let vault=replaceOnce(sources[SINGLE_CAPITAL_FILE].content,'SINGLE_CAPITAL_VERSION = 7','SINGLE_CAPITAL_VERSION = 9');
+ const start=vault.indexOf('    function checkIn()'),end=vault.indexOf('    function _checkIn(');
+ if(start<0||end<=start)throw Error('SERVER_ACTIVATION_CHECK_IN_SECTION_CHANGED');
+ vault=replaceOnce(vault,vault.slice(start,end),`    error ServerActivationRequired();
+    function checkIn() external pure { revert ServerActivationRequired(); }
+    function checkInAndAccrue(uint256[] calldata) external pure { revert ServerActivationRequired(); }
+`);
+ vault=replaceOnce(vault,'function _checkIn(address who) private','function _checkIn(address who) internal');
+ vault=replaceOnce(vault,`        return u.registered&&!u.suspended&&u.capital>=MIN_TEST_DEPOSIT&&
+               (u.capital<=50_000 ether||u.vipKyc)&&
+               u.lastCheckIn!=0`,
+  '        return _meetsActivityRequirements(u)&&u.lastCheckIn!=0');
+ vault=replaceOnce(vault,'    function tierOf(address who)',`    function _meetsActivityRequirements(User storage u) internal view returns(bool) {
+        return u.registered&&!u.suspended&&u.capital>=MIN_TEST_DEPOSIT&&
+               (u.capital<=50_000 ether||u.vipKyc);
+    }
+
+    function tierOf(address who)`);
+ sources[SINGLE_CAPITAL_FILE]={content:vault};
+ const file='contracts/v3/GlobalV3ServerActivationTestnet.sol';
+ sources[file]={content:source(file)};
+ return compile(sources,file,'GlobalV3ServerActivationTestnet',SINGLE_CAPITAL_BOOK,'SingleCapitalBook');
+}
+
+export function compileServerPolicyTestnet(){
+ const sources=portfolioSources();
+ let vault=replaceOnce(sources[SINGLE_CAPITAL_FILE].content,'SINGLE_CAPITAL_VERSION = 7','SINGLE_CAPITAL_VERSION = 10');
+ const start=vault.indexOf('    function checkIn()'),end=vault.indexOf('    function tierOf(address who)');
+ if(start<0||end<=start)throw Error('SERVER_POLICY_ACTIVITY_SECTION_CHANGED');
+ vault=replaceOnce(vault,vault.slice(start,end),`    bytes32 public constant EARNINGS_KEEPER_ROLE = keccak256("EARNINGS_KEEPER_ROLE");
+    error ServerActivityManaged();
+    function checkIn() external pure { revert ServerActivityManaged(); }
+    function checkInAndAccrue(uint256[] calldata) external pure { revert ServerActivityManaged(); }
+
+    function isEligible(address who) public view returns(bool) {
+        User storage u=users[who];
+        return u.registered&&!u.suspended&&u.capital>=MIN_TEST_DEPOSIT&&
+               (u.capital<=50_000 ether||u.vipKyc);
+    }
+
+`);
+ for(const signature of ['accrueDaily(address who,uint256 positionId)','accrueReinvestmentPage(address who,uint256 start,uint256 limit)']){
+  vault=replaceOnce(vault,`function ${signature} external nonReentrant active`,
+   `function ${signature} external onlyRole(EARNINGS_KEEPER_ROLE) nonReentrant active`);
+ }
+ sources[SINGLE_CAPITAL_FILE]={content:vault};
+ const file='contracts/v3/GlobalV3ServerPolicyTestnet.sol';
+ sources[file]={content:source(file)};
+ return compile(sources,file,'GlobalV3ServerPolicyTestnet',SINGLE_CAPITAL_BOOK,'SingleCapitalBook');
+}
+
 export function compilePlanPortfolioTestnet(){
  const sources=portfolioSources();
  let vault=replaceOnce(sources[SINGLE_CAPITAL_FILE].content,'SINGLE_CAPITAL_VERSION = 7','SINGLE_CAPITAL_VERSION = 8');
@@ -264,7 +317,7 @@ export function compileDailyCapitalTestnet(){
 if(process.argv[1]&&fileURLToPath(import.meta.url)===path.resolve(process.argv[1])){
  try{
   const args=process.argv.slice(2);
-  const profiles={'--single-capital':compileSingleCapitalTestnet,'--daily-capital':compileDailyCapitalTestnet,'--referral-profit':compileReferralProfitTestnet,'--manual-reinvest':compileManualReinvestTestnet,'--upline-rates':compileUplineRatesTestnet,'--account-reinvest':compileAccountReinvestTestnet,'--portfolio':compilePortfolioTestnet,'--plan-portfolio':compilePlanPortfolioTestnet};
+  const profiles={'--single-capital':compileSingleCapitalTestnet,'--daily-capital':compileDailyCapitalTestnet,'--referral-profit':compileReferralProfitTestnet,'--manual-reinvest':compileManualReinvestTestnet,'--upline-rates':compileUplineRatesTestnet,'--account-reinvest':compileAccountReinvestTestnet,'--portfolio':compilePortfolioTestnet,'--plan-portfolio':compilePlanPortfolioTestnet,'--server-activation':compileServerActivationTestnet,'--server-policy':compileServerPolicyTestnet};
   if(args.length>1||args.length===1&&!Object.hasOwn(profiles,args[0]))throw Error('INVALID_V3_UNIFIED_COMPILE_ARGUMENT');
   const artifacts=(args.length?profiles[args[0]]:compileUnifiedTestnet)();
   const sizes=Object.fromEntries(Object.entries(artifacts).map(([name,a])=>[name,{

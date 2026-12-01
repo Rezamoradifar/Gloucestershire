@@ -6,7 +6,8 @@ import {Wallet, getAddress, parseEther} from 'ethers';
 import {verifyUnifiedRelease} from './verify-v3-unified-release.mjs';
 import {WorkerRpcProvider, transportReason, withUnifiedReadRpc} from './v3-unified-verification-rpc.mjs';
 import {recheckUnifiedBlock,validateUnifiedProof} from './verify-v3-unified-deployment.mjs';
-import {UNIFIED_DEPLOYER,unifiedProfileForFlag} from './v3-unified-release-pins.mjs';
+import {SERVER_POLICY_PROFILE,UNIFIED_DEPLOYER,unifiedProfileForFlag} from './v3-unified-release-pins.mjs';
+import {readServerActivity} from './v3-server-activity-policy.mjs';
 import {isV3SystemdCredential} from './global-v3-auto-compound-keeper.mjs';
 import {checkpointIdentity,readCheckpoint} from './checkpoint-v3-unified-idle-scan.mjs';
 import {ensurePrivateJournalDirectory, openUnifiedJournal} from './v3-unified-keeper-journal.mjs';
@@ -72,9 +73,10 @@ async function checkOperator(provider, proof, operator, profile) {
   if (paused) throw Error('UNIFIED_WORKER_VAULT_PAUSED');
   if ((await Promise.all(roles.map(role => vault.hasRole(role, operator, at)))).some(Boolean))
     throw Error('UNIFIED_WORKER_PRIVILEGED_OPERATOR');
-  const balance = await provider.getBalance(operator, block.number);
+  const [balance,roleReady] = await Promise.all([provider.getBalance(operator, block.number),
+   profile===SERVER_POLICY_PROFILE?vault.EARNINGS_KEEPER_ROLE(at).then(role=>vault.hasRole(role,operator,at)):true]);
   await recheckUnifiedBlock(provider, block);
-  return {balance, block:block.number};
+  return {balance, block:block.number, roleReady};
 }
 
 function rpcCooldownUntil(file) {
@@ -149,10 +151,12 @@ async function tick(provider, signer, proof, directory, publicDirectory) {
     try { hasAccrual = !!accrual.read(); } finally { accrual.close(); }
     const args = {provider, proof, operator:signer.address, state,
       save:next => atomicFile(volumeFile, JSON.stringify(next) + '\n')};
+    const activityAllowed=proof.status===SERVER_POLICY_PROFILE.status
+      ? member=>readServerActivity(proof.vault,member).active : undefined;
     const result=await combinedCycle({hasAccrual, hasVolume:!!state.pendingTransaction,
       recoverVolume:() => reconcileUnifiedNetworkVolume({...args, resume:true}),
       checkVolume:() => reconcileUnifiedNetworkVolume(args),
-      accrue:() => runUnifiedKeeperCycle({provider, signer, proof, journalDirectory}),
+      accrue:() => runUnifiedKeeperCycle({provider, signer, proof, journalDirectory,activityAllowed}),
       volume:() => runUnifiedNetworkVolume({...args, signer})});
     if(publicDirectory){
       const checkpoint=readCheckpoint(path.join(journalDirectory,'idle-checkpoint.json'),checkpointIdentity(validateUnifiedProof(proof)),signer.address);
@@ -179,7 +183,7 @@ async function tick(provider, signer, proof, directory, publicDirectory) {
 
 async function main() {
   const args = process.argv.slice(2);
-  const profile = unifiedProfileForFlag(['--single-capital','--daily-capital','--referral-profit','--manual-reinvest','--upline-rates','--account-reinvest','--portfolio','--plan-portfolio'].includes(args.at(-1))?args.pop():undefined);
+  const profile = unifiedProfileForFlag(['--single-capital','--daily-capital','--referral-profit','--manual-reinvest','--upline-rates','--account-reinvest','--portfolio','--plan-portfolio','--server-activation','--server-policy'].includes(args.at(-1))?args.pop():undefined);
   const [command, sha, ...extra] = args;
   if (extra.length || !['--init-key','--check','--tick'].includes(command) ||
       (command === '--check' ? !/^[a-f0-9]{40}$/.test(sha ?? '') : sha !== undefined))
@@ -196,17 +200,19 @@ async function main() {
   const signer = new Wallet(readPrivate(command === '--tick' ? path.join(creds,'keeper-key') : keyPath,128,command === '--tick' ? 'keeper-key' : undefined).trim());
   const raw = readPrivate(command === '--tick' ? path.join(creds,'deployment-proof') : proofPath,65536,command === '--tick' ? 'deployment-proof' : undefined);
   const proof = JSON.parse(raw);
-  const {provider, balance, block} = await selectWorkerProvider(command, proof, signer.address, profile,
+  const {provider, balance, block, roleReady} = await selectWorkerProvider(command, proof, signer.address, profile,
     {stateDirectory:process.env.STATE_DIRECTORY});
   try {
     if (command === '--check') {
       const ready = {sourceSha:sha, proofSha256:createHash('sha256').update(raw).digest('hex'),
-        chainId:97, vault:getAddress(proof.vault), operator:signer.address, block, gasReady:balance >= minimum};
+        chainId:97, vault:getAddress(proof.vault), operator:signer.address, block, gasReady:balance >= minimum,
+        ...(profile===SERVER_POLICY_PROFILE?{roleReady}:{})};
       atomicFile(path.join(profile.stateDirectory, 'worker-ready.json'), JSON.stringify(ready) + '\n');
       console.log('UNIFIED_WORKER_PREFLIGHT_OK chain=97 block=' + block);
     }
-    if (balance < minimum) {
-      console.error('UNIFIED_KEEPER_NEEDS_TEST_GAS=' + signer.address + ' MINIMUM_TBNB=0.001 CHAIN_ID=97');
+    if (balance < minimum || roleReady===false) {
+      if(balance<minimum)console.error('UNIFIED_KEEPER_NEEDS_TEST_GAS=' + signer.address + ' MINIMUM_TBNB=0.001 CHAIN_ID=97');
+      if(roleReady===false)console.error('UNIFIED_KEEPER_NEEDS_EARNINGS_ROLE=' + signer.address);
       process.exitCode = 42;
       return;
     }

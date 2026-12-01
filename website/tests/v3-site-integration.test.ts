@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import fs from 'node:fs';
-import {v3ParseReleaseConfig,V3_OLD_V2_ADDRESS} from '../src/v3-site-config';
+import {unifiedWalletEnabled,v3ParseReleaseConfig,V3_OLD_V2_ADDRESS} from '../src/v3-site-config';
 import {siteRoute} from '../src/site-route';
 
 const confirmed={
@@ -9,6 +9,27 @@ const confirmed={
 };
 const file=(path:string)=>fs.readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
 describe('Global V3 testnet site: no unverified balances or automatic V2 migration',()=>{
+ it('limits server-activation testnet wallet writes to its separate route',()=>{
+  const mode='server-activation-testnet';
+  const cfg=v3ParseReleaseConfig({...confirmed,unifiedMode:mode,
+   book:'0x'+'2'.repeat(40),bookRuntimeHash:confirmed.runtimeHash,
+   network:'0x'+'3'.repeat(40),networkRuntimeHash:confirmed.runtimeHash});
+  expect(cfg?.unified).toMatchObject({serverActivation:true,portfolio:true,singleCapital:true,manualReinvest:true});
+  const enabled=(path:string)=>unifiedWalletEnabled(cfg,path,true,'verified-testnet','verified-isolated-testnet',mode);
+  expect(enabled('/server-activation-test/')).toBe(true);
+  expect(enabled('/')).toBe(false);
+  expect(enabled('/portfolio-test/')).toBe(false);
+ });
+ it('keeps the off-chain policy preview on its own route',()=>{
+  const cfg=v3ParseReleaseConfig({...confirmed,unifiedMode:'server-policy-testnet',
+   book:'0x'+'2'.repeat(40),bookRuntimeHash:confirmed.runtimeHash,
+   network:'0x'+'3'.repeat(40),networkRuntimeHash:confirmed.runtimeHash});
+  expect(cfg?.unified).toMatchObject({serverPolicy:true,serverActivation:true,portfolio:true});
+  const enabled=(path:string)=>unifiedWalletEnabled(cfg,path,true,'verified-testnet','verified-isolated-testnet','server-policy-testnet');
+  expect(enabled('/server-policy-test/')).toBe(true);
+  expect(enabled('/server-activation-test/')).toBe(false);
+  expect(enabled('/')).toBe(false);
+ });
  it('requires a real pinned NEW address plus exact runtime hash and deployment tx',()=>{
   expect(v3ParseReleaseConfig({})).toBe(null);
   expect(v3ParseReleaseConfig({...confirmed,address:V3_OLD_V2_ADDRESS})).toBe(null);

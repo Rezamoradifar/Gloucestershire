@@ -9,7 +9,9 @@ import subprocess
 import sys
 from urllib.parse import urlencode
 
-PROFILES = {'portfolio': 'VERIFIED_PORTFOLIO_TESTNET_ONLY', 'plan-portfolio': 'VERIFIED_PLAN_PORTFOLIO_TESTNET_ONLY'}
+PROFILES = {'portfolio': 'VERIFIED_PORTFOLIO_TESTNET_ONLY', 'plan-portfolio': 'VERIFIED_PLAN_PORTFOLIO_TESTNET_ONLY',
+            'server-activation': 'VERIFIED_SERVER_ACTIVATION_TESTNET_ONLY',
+            'server-policy': 'VERIFIED_SERVER_POLICY_TESTNET_ONLY'}
 ADDRESSES = ('vault', 'book', 'network', 'token', 'manager', 'feeReceiver')
 HASHES = ('deploymentTx', 'initcodeHash', 'tokenRuntimeHash', 'vaultRuntimeHash', 'bookRuntimeHash', 'networkRuntimeHash')
 
@@ -132,7 +134,8 @@ def check_route(profiles, endpoint, required='optional'):
 
     for proof in profiles:
         check_support(proof)
-        check_activity(proof)
+        if proof['status'] != PROFILES['server-activation']:
+            check_activity(proof)
         if proof.get('keeper'):
             check_automation(base, transport, proof)
         result = read('member-history', proof)

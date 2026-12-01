@@ -1,4 +1,4 @@
-import {useState,type ReactNode} from 'react';
+import {useEffect,useState,type ReactNode} from 'react';
 import {useV3ChainClock} from './use-v3-chain-clock';
 import {ArrowRight,Clock3,RefreshCw,ShieldCheck} from 'lucide-react';
 import type {V3Snapshot} from './v3-chain';
@@ -8,7 +8,7 @@ import {formatV3Amount as money,v3TierName} from './v3-format';
 import DigitalValue from './DigitalValue';
 import {formatUtcTime} from './utc-time';
 import V3PanelActivity,{type PanelActivation} from './V3PanelActivity';
-import type {PanelActivityClient} from './v3-panel-activity';
+import type {PanelActivityClient,PanelActivityStatus} from './v3-panel-activity';
 
 export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnabled=false,onStatus,checking=false,sponsorIssue,onSupport,registrationForm,onDeposit,transactionMessages,panelClient,onPanelActivation,panelBusy=busy}:{
  view:V3Snapshot;busy:boolean;unifiedEnabled?:boolean;onStatus?:()=>void|Promise<number|undefined>;checking?:boolean;onCheckIn:()=>void;onPositions:()=>void;sponsorIssue?:string;onSupport?:()=>void;
@@ -17,6 +17,29 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
  const now=useV3ChainClock(view);
  const [checkedBlock,setCheckedBlock]=useState<number|null>(null);
  const [statusRequest,setStatusRequest]=useState(0);
+ const [serverPolicy,setServerPolicy]=useState<{status:PanelActivityStatus;observedAtMs:number}|null>();
+ useEffect(()=>{
+  if(!view.serverPolicy||!view.registered||!panelClient)return;
+  let live=true,pending=false;
+  async function refresh(){
+   if(pending||document.hidden)return;
+   pending=true;
+   try{
+    const status=await panelClient!.read();
+    if(live)setServerPolicy({status,observedAtMs:Date.now()});
+   }catch{if(live)setServerPolicy(null);}
+   finally{pending=false;}
+  }
+  void refresh();
+  const timer=window.setInterval(refresh,20000);
+  document.addEventListener('visibilitychange',refresh);
+  return()=>{live=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',refresh);};
+ },[view.serverPolicy,view.registered,panelClient,statusRequest]);
+ const serverStatus=serverPolicy?.status;
+ const policyNow=useV3ChainClock(serverPolicy&&serverStatus?{
+  asOf:serverStatus.checkedAt,hash:serverStatus.vault+'/'+serverStatus.wallet+'/'+serverStatus.checkedAt,
+  observedAtMs:serverPolicy.observedAtMs
+ }:view);
  const elapsed=now-view.asOf;
  const unified=view.unifiedPage!==undefined;
  if(unified&&!view.portfolio&&(!unifiedEnabled||!view.unifiedPage))return <section className="gv3-cycle" aria-label="Unified test cycle">
@@ -40,7 +63,8 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
  // A recent check-in alone does not prove contract eligibility. A snapshot can
  // also expire locally before the next verified block refresh.
  const needsCapital=(view.portfolio||view.dailyPlan)&&(view.capital<10n*10n**18n||(view.capital>50000n*10n**18n&&!view.vipKyc));
- const active=view.eligible&&cycle.activityRemaining>0&&!view.paused;
+ const serverRemaining=Math.max(0,(serverStatus?.activeUntil??0)-policyNow);
+ const active=view.eligible&&!view.paused&&(view.serverPolicy?Boolean(serverStatus?.active&&serverRemaining):cycle.activityRemaining>0);
  const activityReason=view.paused?'The test contract is paused.':
   !view.registered?'Register this test wallet first.':
   view.suspended?'This test account is suspended.':
@@ -53,14 +77,21 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
  const checkInWait=view.lastCheckIn>0?Math.max(0,view.lastCheckIn+3600-(view.asOf+elapsed)):0;
  const forecast=<div className="gv3-cycle-forecast"><span className="gv3-kicker gv3-forecast-kicker">LIVE ESTIMATED PROGRESS</span>
      <strong className="gv3-forecast-main"><DigitalValue value={active?money(cycle.progressDaily+cycle.progressCompound):'—'} unit="USDT"/></strong>
-     <p>{active?'A visual estimate through the current cycle. Claims are recorded only after an eligible, confirmed transaction.':'Progress is hidden while eligibility is not confirmed. Refresh or check in as needed.'}</p>
+     <p>{active?'A visual estimate through the current cycle. Claims are recorded only after an eligible, confirmed transaction.':
+      view.serverActivation?'Progress appears after the server activates earnings.':'Progress is hidden while eligibility is not confirmed. Refresh or check in as needed.'}</p>
      <div className="gv3-forecast-row gv3-forecast-row--daily"><span>{hourly?'Cycle base estimate so far':'Daily estimate so far'}</span><b><DigitalValue value={active?money(cycle.progressDaily):'—'}/></b></div>
      {!view.manualReinvest&&<div className="gv3-forecast-row gv3-forecast-row--compound"><span>Personal compound estimate so far</span><b><DigitalValue value={active?money(cycle.progressCompound):'—'}/></b></div>}
      <div className="gv3-forecast-row gv3-forecast-row--cycle"><span>CONDITIONAL CYCLE ESTIMATE</span><b><DigitalValue value={money(cycle.estimatedDaily+cycle.estimatedCompound)} unit="USDT"/></b></div>
      <small>At the verified {view.dailyRateBps/100}% test rate, if each {unified?'addition':'position'} becomes eligible. {hourly&&'The full daily test rate is applied once per eligible one-hour test cycle; this is accelerated test accounting. '}Estimates are not recorded claims, cash or guaranteed profit.</small>
     </div>;
  if(view.portfolio){
-  const expiry=view.lastCheckIn?view.lastCheckIn+86400:null;
+  const expiry=view.serverPolicy?serverStatus?.activeUntil??null:view.lastCheckIn?view.lastCheckIn+86400:null;
+  const activityRemaining=view.serverPolicy?serverRemaining:cycle.activityRemaining;
+  const activationStatus=active?'Active until '+formatUtcTime(expiry!):
+   view.paused||view.suspended||!view.registered||needsCapital?activityReason:
+   view.serverPolicy&&(serverPolicy===null||!panelClient)?'Server activity status unavailable.':
+   view.serverPolicy&&serverPolicy===undefined?'Checking server activity…':
+   expiry!==null&&activityRemaining===0?'Expired. Waiting for server renewal.':'Waiting for server activation.';
   const keeperLow=view.keeper?.gasWei!=null&&view.keeper.gasWei<1000000000000000n;
   const dueStatus=!active?'Waiting for account eligibility':keeperLow?'Waiting for platform gas':'Due for keeper verification';
   const activityDisabled=busy||needsCapital||!unifiedEnabled||!view.registered||view.suspended||view.paused||checkInWait>0;
@@ -83,7 +114,15 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
      <p>{remaining===null?'Starts with an active deposit':due?dueStatus:formatUtcTime(cycle.nextAt!)}</p>
      <small>{hourly?'1-hour test cycle':'24-hour cycle'}{partial?' · Loaded additions only':''}</small>
     </div>
-    <V3PanelActivity view={view} client={panelClient} activate={onPanelActivation} busy={panelBusy} refreshId={statusRequest}
+    {view.serverActivation&&<div className="gdp-clock gdp-activity-clock" data-active={active}>
+     <h3><ShieldCheck size={17} aria-hidden="true"/>{view.serverPolicy?'Server earnings activity':'Server-managed earnings activation'}</h3>
+     <div role="timer" aria-live="off" aria-label="Activation countdown">
+      <DigitalValue size="clock" value={expiry===null?'--:--:--':v3Countdown(activityRemaining)}/></div>
+     <p>{activationStatus}</p>
+     <small>{view.serverPolicy?'Activation is recorded on the server without an on-chain transaction.':
+      'The server handles activation and renewal. No wallet signature or fee is required.'}</small>
+    </div>}
+    <V3PanelActivity view={view} client={view.serverPolicy?null:panelClient} activate={view.serverPolicy?undefined:onPanelActivation} busy={panelBusy} refreshId={statusRequest}
      estimate={positions.length||!view.capital?cycle.estimatedDaily+cycle.estimatedCompound:null} hourly={hourly} partial={partial} earningsEligible={active}/>
    </div>
    <div className="gdp-timing-actions"><span role="status">{checking?'Reading account status…':
@@ -93,7 +132,7 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
    {!readyForActivity&&onDeposit&&<button type="button" disabled={busy||!unifiedEnabled||view.suspended||view.paused}
     onClick={onDeposit}>{view.registered?'Open deposit form':'Register with first deposit'}</button>}
    {keeperLow&&<p className="gdp-sponsor-status">Automatic earnings are waiting for the platform to fund its keeper.</p>}
-   {readyForActivity&&<details className="gdp-chain-activation" open={!active||Boolean(sponsorIssue)}><summary>On-chain earnings activation</summary>
+   {readyForActivity&&!view.serverActivation&&<details className="gdp-chain-activation" open={!active||Boolean(sponsorIssue)}><summary>On-chain earnings activation</summary>
     <p>{active?'Earnings eligibility confirmed.':activityReason}</p>
     {expiry!==null&&<p>Contract activity <span role="timer" aria-live="off" aria-label="Contract activity countdown">{v3Countdown(cycle.activityRemaining)}</span>
      {' · '}{cycle.activityRemaining?'Expires ':'Expired '}{formatUtcTime(expiry)}</p>}

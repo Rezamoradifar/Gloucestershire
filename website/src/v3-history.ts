@@ -5,7 +5,7 @@ import {V3_TEST_TOKEN,type V3SiteReleaseConfig} from './v3-site-config';
 
 const events=new Interface(V3_ABI);
 const firstAccount=['DepositRouted','DailyClaimAccrued','ReferralClaimAccrued',
- 'NetworkClaimAccrued','AccountEarningsReinvested','ProfitReinvested','CheckIn','StatusChanged',
+ 'NetworkClaimAccrued','AccountEarningsReinvested','ProfitReinvested','CheckIn','StatusChanged','ServerActivityRevoked',
  'RewardGroupCreated','RewardBranchesAdded','NetworkRewardPrepared','NetworkRewardEarned','CyclePrepared','CycleEarned'];
 const secondAccount=['WithdrawalRequested','WithdrawalPaid','AccountWithdrawalAllocated','NetworkVolumeQueued'];
 const networkFirst=['RewardGroupCreated','RewardBranchesAdded','NetworkRewardPrepared','NetworkRewardEarned','CyclePrepared','CycleEarned'];
@@ -232,6 +232,7 @@ export function decodeV3HistoryLogs(full:V3RawHistoryLog[],address:string,who:st
     break;
    case 'ProfitReinvested':category='earnings';title='Profit reinvested';detail='Position #'+number(BigInt(a.fromPosition))+' to #'+number(BigInt(a.newPositionId));value=amount(BigInt(a.amount));break;
    case 'CheckIn':title='Account check-in';detail='Confirmed eligibility action';break;
+   case 'ServerActivityRevoked':title='Server activation revoked';detail='Confirmed eligibility action';break;
    case 'StatusChanged':title=Boolean(a.suspended)?'Account suspended':'Account suspension lifted';detail='Contract account status changed';break;
    case 'Approval':title=BigInt(a.value)===0n?'Test-token approval reset':'Test-token approval';detail='Spending permission for this V3 contract; this is not a deposit';value=amount(BigInt(a.value));break;
    case 'NetworkVolumeQueued':title='Network volume queued';detail='Network job #'+number(BigInt(a.job))+' · Processing can continue separately';value=formatV3Amount(BigInt(a.usd))+' test USD';break;

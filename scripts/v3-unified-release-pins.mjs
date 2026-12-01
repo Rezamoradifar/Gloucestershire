@@ -86,7 +86,25 @@ export const PLAN_PORTFOLIO_PROFILE = Object.freeze({
  initcodeHash:'0x1cd7c82eebb3927cd8f83757d7013525d15406242bf53c328a1bf2bbbf9ba2a6'
 });
 
+export const SERVER_ACTIVATION_PROFILE = Object.freeze({
+ status:'VERIFIED_SERVER_ACTIVATION_TESTNET_ONLY', mode:'server-activation-testnet', route:'/server-activation-test/',
+ stateDirectory:'/var/lib/globaldroptrade/v3-server-activation-testnet',
+ gasKey:'/etc/globaldroptrade/v3-server-activation-keeper-testnet-gas-only.key',
+ timer:'global-v3-server-activation-keeper-testnet.timer',
+ initcodeHash:'0x3b26ad0c1d65d473a787b3c974a43bfa09e42b8f409475546e77132d1b6033bc'
+});
+
+export const SERVER_POLICY_PROFILE = Object.freeze({
+ status:'VERIFIED_SERVER_POLICY_TESTNET_ONLY', mode:'server-policy-testnet', route:'/server-policy-test/',
+ stateDirectory:'/var/lib/globaldroptrade/v3-server-policy-testnet',
+ gasKey:'/etc/globaldroptrade/v3-server-policy-keeper-testnet-gas-only.key',
+ timer:'global-v3-server-policy-keeper-testnet.timer',
+ initcodeHash:'0x3277be91323a803f673f5f87c7f01e0791961f1fd3aaa2e3a98be91c0314f6a8'
+});
+
 export function unifiedProfileForFlag(flag) {
+ if(flag==='--server-policy')return SERVER_POLICY_PROFILE;
+ if(flag==='--server-activation')return SERVER_ACTIVATION_PROFILE;
  if(flag==='--plan-portfolio')return PLAN_PORTFOLIO_PROFILE;
  if(flag==='--portfolio')return PORTFOLIO_PROFILE;
  if(flag==='--account-reinvest')return ACCOUNT_REINVEST_PROFILE;

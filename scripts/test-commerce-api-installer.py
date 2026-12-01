@@ -26,6 +26,7 @@ with tempfile.TemporaryDirectory() as temporary:
         (root / name).mkdir(parents=True, exist_ok=True)
     for name in ['scripts/install-commerce-api-only.sh', 'scripts/v3-history-install.py', 'scripts/check-v3-install-inodes.py',
                  'scripts/v3-unified-release-pins.mjs', 'scripts/verify-v3-unified-release.mjs', 'scripts/verify-v3-unified-deployment.mjs',
+                 'scripts/v3-server-activity-policy.mjs',
                  'server/portfolio-notifications.mjs', 'server/portfolio-telegram.mjs', 'server/portfolio-status.mjs', 'server/portfolio-payout.mjs', 'scripts/configure-portfolio-telegram.py', 'test/portfolio-telegram.test.mjs',
                  'server/v3-member-history.mjs', 'server/trades-api.mjs', 'server/community.mjs', 'test/v3-portfolio-support.test.mjs',
                  'server/commerce-ebay.mjs', 'server/trading-activity.mjs', 'test/commerce-ebay.test.mjs', 'test/trading-activity.test.mjs', 'test/v3-member-history-api.test.mjs']:

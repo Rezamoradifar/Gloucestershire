@@ -4,6 +4,7 @@ import {Contract,Interface,Transaction,getAddress,parseEther} from 'ethers';
 import {simulateUnifiedAccrual} from './simulate-v3-unified-keeper.mjs';
 import {recheckUnifiedBlock} from './verify-v3-unified-deployment.mjs';
 import {waitV3KeeperReceipt} from './v3-keeper-receipt-poll.mjs';
+import {SERVER_POLICY_PROFILE} from './v3-unified-release-pins.mjs';
 
 const methods=new Interface(['function accrueDaily(address,uint256)',
  'function accrueReinvestmentPage(address,uint256,uint256)']);
@@ -48,7 +49,7 @@ export function inspectUnifiedSignedAccrual(record,operator,vault){
 // Caller must hold the journal lock through receipt reconciliation/checkpointing.
 // This cannot create a replacement, change fees, or sign another transaction.
 export async function resumeUnifiedSignedAccrual({provider,proof,operator,record,journal,
- waitReceipt=waitV3KeeperReceipt,makeContract}){
+ waitReceipt=waitV3KeeperReceipt,makeContract,activityAllowed}){
  if(!['PREPARED','BROADCAST'].includes(record.status)||record.rawTransaction===undefined)
   return {transactionSent:false};
  const {tx,candidate}=inspectUnifiedSignedAccrual(record,operator,proof.vault);
@@ -82,6 +83,8 @@ export async function resumeUnifiedSignedAccrual({provider,proof,operator,record
   throw Error('UNIFIED_KEEPER_TEST_BNB_TOO_LOW');
  await recheckUnifiedBlock(provider,simulation.block);
  if(!await observe())return {transactionSent:false};
+ if(proof.status===SERVER_POLICY_PROFILE.status&&!activityAllowed?.(candidate.member))
+  return {transactionSent:false};
  const response=await provider.broadcastTransaction(record.rawTransaction);
  if(String(response?.hash).toLowerCase()!==tx.hash.toLowerCase())
   throw Error('UNIFIED_BROADCAST_HASH_MISMATCH_INSPECT_JOURNAL');

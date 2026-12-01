@@ -8,14 +8,14 @@ import {Wallet,toBeHex} from 'ethers';
 import {createCommunity,createPortfolioCommunity} from '../server/community.mjs';
 import {createApiServer} from '../server/trades-api.mjs';
 import {createV3MemberHistory} from '../server/v3-member-history.mjs';
-import {PORTFOLIO_PROFILE,PLAN_PORTFOLIO_PROFILE} from '../scripts/v3-unified-release-pins.mjs';
+import {PORTFOLIO_PROFILE,PLAN_PORTFOLIO_PROFILE,SERVER_ACTIVATION_PROFILE} from '../scripts/v3-unified-release-pins.mjs';
 
 test('the portfolio API isolates sessions, threads and announcements by vault and rechecks current managers',async()=>{
  const directory=await mkdtemp(path.join(tmpdir(),'global-portfolio-support-'));
  const wallets=Array.from({length:3},()=>Wallet.createRandom()),[member,manager,funder]=wallets;
- const vault='0x'+'11'.repeat(20),second='0x'+'22'.repeat(20),unknown='0x'+'33'.repeat(20);
- const proofs=[PORTFOLIO_PROFILE,PLAN_PORTFOLIO_PROFILE].map((profile,index)=>({
-  status:profile.status,chainId:97,vault:index?second:vault,deploymentBlock:10,deploymentTx:toBeHex(index+1,32)
+ const vault='0x'+'11'.repeat(20),second='0x'+'22'.repeat(20),v9='0x'+'33'.repeat(20),unknown='0x'+'44'.repeat(20);
+ const proofs=[PORTFOLIO_PROFILE,PLAN_PORTFOLIO_PROFILE,SERVER_ACTIVATION_PROFILE].map((profile,index)=>({
+  status:profile.status,chainId:97,vault:[vault,second,v9][index],deploymentBlock:10,deploymentTx:toBeHex(index+1,32)
  }));
  const publicOrigin='https://globaldroptrade.com';
  let currentManager=manager.address,confirmedManager=manager.address,wrongChain=false,server,base;
@@ -46,6 +46,10 @@ test('the portfolio API isolates sessions, threads and announcements by vault an
  try{
   await start();
   assert.equal((await call(unknown,'announcements')).status,404);
+  assert.equal((await call(v9,'announcements')).status,200);
+  assert.equal((await call(v9,'activity/challenge','POST',{wallet:member.address})).status,404);
+  assert.equal((await call(v9,'activity/status?wallet='+member.address)).status,404);
+  assert.equal((await call(vault,'activity/status?wallet='+member.address)).status,200);
   assert.equal((await call(vault,'announcements')).data.notificationsVersion,1);
   assert.equal((await call(vault,'tickets?admin=1')).status,401);
   const [a,m,f,b]=await Promise.all([authenticate(member),authenticate(manager),authenticate(funder),authenticate(member,second)]);

@@ -2,7 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {Contract,FetchRequest,Interface,id as topicId,JsonRpcProvider,ZeroAddress,getAddress,toBeHex,zeroPadValue} from 'ethers';
-import {PLAN_PORTFOLIO_PROFILE,PORTFOLIO_PROFILE,UNIFIED_DEPLOYER} from '../scripts/v3-unified-release-pins.mjs';
+import {PLAN_PORTFOLIO_PROFILE,PORTFOLIO_PROFILE,SERVER_ACTIVATION_PROFILE,SERVER_POLICY_PROFILE,UNIFIED_DEPLOYER} from '../scripts/v3-unified-release-pins.mjs';
 import {paidTopic,verifyPortfolioPayout} from './portfolio-payout.mjs';
 import {verifyUnifiedRelease} from '../scripts/verify-v3-unified-release.mjs';
 
@@ -25,6 +25,7 @@ const eventDefinitions = [
   ['vault',1,'earnings','AccountEarningsReinvested(address indexed user,uint256 indexed positionId,uint256 personal,uint256 referral,uint256 network,uint256 total)'],
   ['vault',1,'earnings','ProfitReinvested(address indexed user,uint256 indexed fromPosition,uint256 newPositionId,uint256 amount)'],
   ['vault',1,'account','CheckIn(address indexed user,uint256 at)'],
+  ['vault',1,'account','ServerActivityRevoked(address indexed user,uint256 at)'],
   ['vault',1,'account','StatusChanged(address indexed user,bool suspended)'],
   ['vault',2,'withdrawals','WithdrawalRequested(uint256 indexed id,address indexed user,uint8 kind,uint256 gross,uint256 fee)'],
   ['vault',2,'withdrawals','AccountWithdrawalAllocated(uint256 indexed id,address indexed user,uint256 personal,uint256 referral,uint256 network,uint256 principal)'],
@@ -84,7 +85,7 @@ function queryFor(params,kind) {
 function readProfiles() {
   try {
     const list=JSON.parse(readFileSync(new URL('./v3-history-profiles.json',import.meta.url),'utf8'));
-    if(Array.isArray(list) && list.length<=2)return list;
+    if(Array.isArray(list) && list.length<=4)return list;
   } catch {}
   return [];
 }
@@ -103,7 +104,7 @@ function readers(env) {
 function profilesByAddress(list) {
   const map=new Map();
   for(const proof of list){
-    const profile=[PORTFOLIO_PROFILE,PLAN_PORTFOLIO_PROFILE].find(p=>p.status===proof.status);
+    const profile=[PORTFOLIO_PROFILE,PLAN_PORTFOLIO_PROFILE,SERVER_ACTIVATION_PROFILE,SERVER_POLICY_PROFILE].find(p=>p.status===proof.status);
     const address=getAddress(proof.vault);
     if(!profile || !integer(proof.deploymentBlock) || proof.chainId!==97 || map.has(address))throw Error('Invalid V3 member history profile');
     map.set(address,{proof,profile});

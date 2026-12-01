@@ -41,7 +41,7 @@ export default function V3NetworkPanel({view,busy,readOnly=false,onAction,onWith
      <div><small>{view.dailyPlan?'Cycle reward':'Stage claim if eligible'}</small><strong>{money(g.reward)} USDT</strong></div>
      {g.preview&&<div><small>Eligible volume including prepared</small><strong>{money(g.preview.volume)} / {money(g.target)} USDT</strong></div>}
      </>}{g.preview?.eligible&&g.prepared<g.target&&<p>One wallet transaction can prepare this volume and record the stage claim.</p>}
-     {view.manualReinvest&&directClaim&&!view.eligible&&<p>Check in to qualify before recording the reward.</p>}
+     {view.manualReinvest&&directClaim&&!view.eligible&&<p>{view.serverPolicy?'This account has not met the portfolio requirements.':'Check in to qualify before recording the reward.'}</p>}
      <div className="gv3-queue-actions"><button disabled={busy||readOnly||view.paused||g.prepared>=g.target||g.preview?.volume===g.prepared} onClick={()=>onAction({kind:'prepareNetworkReward',group:g.id,stage:g.stage,steps:64},'Prepare eligible volume for group '+(g.id+1)+', stage '+(g.stage+1)+'?')}>Prepare volume</button>
       <button disabled={busy||readOnly||view.paused||!view.eligible||!directClaim} onClick={()=>onAction({kind:'claimNetworkRewards',group:g.id,stage:g.stage,count:1},'Prepare any remaining eligible volume and record '+(view.dailyPlan?'cycle ':'stage ')+(g.stage+1)+' test claim? This is not a cash payment.')}>{view.dailyPlan?'Record cycle claim':'Record stage claim'}</button></div></>}
    </article>})}

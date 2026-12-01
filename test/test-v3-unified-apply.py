@@ -269,7 +269,7 @@ class ApplyTestnet(unittest.TestCase):
     def test_portfolio_publication_requires_working_history_for_this_profile(self):
         self.proof.write_bytes(PROOF)
         for kind, option in [('portfolio', '--primary-with-commerce'), ('portfolio','--primary'),
-                             ('portfolio',''), ('plan-portfolio','')]:
+                             ('portfolio',''), ('plan-portfolio',''), ('server-activation',''), ('server-policy','')]:
             with self.subTest(kind=kind, option=option):
                 settings = dict(PORTFOLIO_KIND=kind, DEPLOY_OPTION=option)
                 ready, calls = self.apply(**settings)
@@ -282,6 +282,21 @@ class ApplyTestnet(unittest.TestCase):
                     self.assertEqual(stopped.returncode, 19)
                     self.assertIn("GLOBAL_PANEL_HISTORY_API_NOT_READY", stopped.stderr)
                     self.assertFalse(any(c.startswith(("--install", "scripts/install-v3-unified-test-site")) for c in calls))
+
+    def test_server_activation_with_no_keeper_gas_publishes_only_read_only_route(self):
+        self.proof.write_bytes(PROOF)
+        result, calls = self.apply(PORTFOLIO_KIND='server-activation', WORKER_RESULT='42')
+        self.assertEqual(result.returncode, 42, result.stderr)
+        self.assertIn("UNIFIED_TESTNET_READ_ONLY_AVAILABLE=https://globaldroptrade.com/server-activation-test/", result.stdout)
+        self.assertNotIn("--enable-testnet-wallets", calls[-1])
+
+    def test_server_policy_waits_for_keeper_role_or_gas_on_its_own_route(self):
+        self.proof.write_bytes(PROOF)
+        result, calls = self.apply(PORTFOLIO_KIND='server-policy', WORKER_RESULT='42')
+        self.assertEqual(result.returncode, 42, result.stderr)
+        self.assertIn("UNIFIED_WORKER_NEEDS_TEST_GAS_OR_EARNINGS_ROLE", result.stderr)
+        self.assertIn("UNIFIED_TESTNET_READ_ONLY_AVAILABLE=https://globaldroptrade.com/server-policy-test/", result.stdout)
+        self.assertNotIn("--enable-testnet-wallets", calls[-1])
 
     def test_site_only_uses_the_portfolio_proof_and_api_without_reinstalling_services(self):
         settings = {'PORTFOLIO_KIND': 'portfolio', 'DEPLOY_OPTION': '--primary-site-only'}

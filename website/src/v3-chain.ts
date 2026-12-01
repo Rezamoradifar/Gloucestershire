@@ -125,6 +125,7 @@ export const V3_ABI=[
  'event AccountEarningsReinvested(address indexed user,uint256 indexed positionId,uint256 personal,uint256 referral,uint256 network,uint256 total)',
  'event ProfitReinvested(address indexed user,uint256 indexed fromPosition,uint256 newPositionId,uint256 amount)',
  'event CheckIn(address indexed user,uint256 at)',
+ 'event ServerActivityRevoked(address indexed user,uint256 at)',
  'event StatusChanged(address indexed user,bool suspended)',
  'event NetworkVolumeQueued(uint256 indexed job,address indexed source,uint256 usd)',
  'event RewardGroupCreated(address indexed user,uint256 indexed group,address[] branches)',
@@ -210,7 +211,7 @@ export type V3Snapshot={
  networkBranchPage:number;networkGroupPage:number;
  positions:V3WalletPosition[];withdrawals:V3Withdrawal[];
  unifiedPage?:UnifiedPositionPage|null;
- singleCapital?:true;dailyPlan?:true;baseProfitReferrals?:true;manualReinvest?:true;uplineRates?:true;accountReinvest?:true;portfolio?:true;planPortfolio?:true;earningsCapBps?:number;
+ singleCapital?:true;dailyPlan?:true;baseProfitReferrals?:true;manualReinvest?:true;uplineRates?:true;accountReinvest?:true;portfolio?:true;planPortfolio?:true;serverActivation?:true;serverPolicy?:true;earningsCapBps?:number;
  unifiedWithdrawalPages?:UnifiedPositionPage[];
  withdrawalCoverageError?:string;
  withdrawalPage?:UnifiedPositionPage;
@@ -282,7 +283,7 @@ export async function v3ReadSession(walletProvider:Eip1193Provider,wallet:string
    throw Error('The test contract accrual period was not verified.');
   let network=vault,book:Contract|null=null;
   if(config.unified){
-   const expectedVersion=config.unified.planPortfolio?8n:config.unified.portfolio?7n:config.unified.accountReinvest?6n:config.unified.uplineRates?5n:config.unified.manualReinvest?4n:daily?2n:config.unified.baseProfitReferrals?3n:1n;
+   const expectedVersion=config.unified.serverPolicy?10n:config.unified.serverActivation?9n:config.unified.planPortfolio?8n:config.unified.portfolio?7n:config.unified.accountReinvest?6n:config.unified.uplineRates?5n:config.unified.manualReinvest?4n:daily?2n:config.unified.baseProfitReferrals?3n:1n;
    if(config.unified.singleCapital&&BigInt(singleCapitalVersion)!==expectedVersion)
     throw Error('The verified contract does not support a single investment account.');
    const [bookAddress,networkAddress,bookCode,networkCode]=await Promise.all([
@@ -537,7 +538,7 @@ async function readVerifiedV3Snapshot(session:Awaited<ReturnType<typeof v3ReadSe
   positions,withdrawals,...(config!.unified?{unifiedPage,unifiedWithdrawalPages,withdrawalCoverageError,
    withdrawalPage:withdrawalCoverage&&unifiedPage&&unifiedPage.totalLots>MAX_UNIFIED_WITHDRAWAL_LOTS?unifiedPage:undefined,
    singleCapital:config!.unified.singleCapital,dailyPlan:config!.unified.dailyPlan,baseProfitReferrals:config!.unified.baseProfitReferrals,manualReinvest:config!.unified.manualReinvest,uplineRates:config!.unified.uplineRates,accountReinvest:config!.unified.accountReinvest,portfolio:config!.unified.portfolio,
-   planPortfolio:config.unified.planPortfolio,earningsCapBps}:{}),withdrawCount,memberCount:toSafeCount(nMember,'member'),
+   planPortfolio:config.unified.planPortfolio,serverActivation:config.unified.serverActivation,serverPolicy:config.unified.serverPolicy,earningsCapBps}:{}),withdrawCount,memberCount:toSafeCount(nMember,'member'),
   totalWithdrawalCount:toSafeCount(tWithdraw,'global withdrawal'),
   walletTestTokenBalance:BigInt(tokenBalance),allowance:BigInt(allowance),
   ...(config!.unified?.keeper?{keeper:{operator:config!.unified.keeper,gasWei:keeperGasWei}}:{}),

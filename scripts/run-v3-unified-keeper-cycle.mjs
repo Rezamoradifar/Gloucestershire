@@ -10,14 +10,14 @@ import {resumeUnifiedSignedAccrual} from './resume-v3-unified-accrual.mjs';
 import {atomicWrite,checkpointIdentity,readCheckpoint,scanWithKeeperLock} from './checkpoint-v3-unified-idle-scan.mjs';
 
 async function reconcile(options,transactionSent){
- const {provider,proof,who,journal,journalDirectory,proofIdentity,makeContract,waitReceipt}=options;
+ const {provider,proof,who,journal,journalDirectory,proofIdentity,makeContract,waitReceipt,activityAllowed}=options;
  const record=journal.read();
  const filename=path.join(journalDirectory,'idle-checkpoint.json');
  const previous=readCheckpoint(filename,proofIdentity,who);
  if(previous)await recheckUnifiedBlock(provider,previous.anchor);
  let result=await reviewUnifiedConfirmedRecord({provider,proof,operator:who,record,makeContract});
  if(result.state==='RECEIPT_NOT_OBSERVED'&&!transactionSent){
-  const resumed=await resumeUnifiedSignedAccrual({provider,proof,operator:who,record,journal,waitReceipt,makeContract});
+  const resumed=await resumeUnifiedSignedAccrual({provider,proof,operator:who,record,journal,waitReceipt,makeContract,activityAllowed});
   if(resumed.transactionSent){
    transactionSent=true;
    result=await reviewUnifiedConfirmedRecord({provider,proof,operator:who,record:journal.read(),makeContract});
@@ -52,7 +52,7 @@ async function reconcile(options,transactionSent){
 }
 
 export async function runUnifiedKeeperCycle({provider,signer,proof:raw,journalDirectory,
- maxWork=20,lotPageSize=8,waitReceipt,makeContract}){
+ maxWork=20,lotPageSize=8,waitReceipt,makeContract,activityAllowed}){
  if(!(signer instanceof Wallet)||signer.provider!==provider)throw Error('UNIFIED_LOCAL_GAS_WALLET_REQUIRED');
  if(!Number.isSafeInteger(maxWork)||maxWork<1||maxWork>20||
     !Number.isSafeInteger(lotPageSize)||lotPageSize<1||lotPageSize>8)throw Error('INVALID_UNIFIED_IDLE_SCAN_LIMIT');
@@ -60,11 +60,11 @@ export async function runUnifiedKeeperCycle({provider,signer,proof:raw,journalDi
  const journal=openUnifiedJournal(journalDirectory);
  try{
   const options={provider,proof,who,journal,journalDirectory,proofIdentity:checkpointIdentity(proof),
-   maxWork,lotPageSize,makeContract,waitReceipt};
+   maxWork,lotPageSize,makeContract,waitReceipt,activityAllowed};
   if(journal.read())return await reconcile(options,false);
   const step=await scanWithKeeperLock(options);
   if(step.state!=='ONE_CANDIDATE_REQUIRES_CONFIRMATION')return step;
-  await executeWithKeeperLock({provider,signer,proof,candidate:step.candidate,journal,waitReceipt});
+  await executeWithKeeperLock({provider,signer,proof,candidate:step.candidate,journal,waitReceipt,activityAllowed});
   return await reconcile(options,true);
  }finally{journal.close();}
 }

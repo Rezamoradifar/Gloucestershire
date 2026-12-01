@@ -62,7 +62,7 @@ export async function checkpointUnifiedIdleScan({provider,proof:raw,operator,jou
  finally{journal.close();}
 }
 
-export async function scanWithKeeperLock({provider,proof,who,proofIdentity,journalDirectory,journal,maxWork,lotPageSize,makeContract}){
+export async function scanWithKeeperLock({provider,proof,who,proofIdentity,journalDirectory,journal,maxWork,lotPageSize,makeContract,activityAllowed}){
  const filename=path.join(journalDirectory,'idle-checkpoint.json');
  const pending=journal.read();
  if(pending)return {state:'JOURNAL_REQUIRES_RECONCILIATION',journalStatus:pending.status,
@@ -70,7 +70,7 @@ export async function scanWithKeeperLock({provider,proof,who,proofIdentity,journ
  const previous=readCheckpoint(filename,proofIdentity,who);
  if(previous)await recheckUnifiedBlock(provider,previous.anchor);
  const start=previous?.cursor??{member:0,position:0,lot:0};
- const preflight=await checkUnifiedKeeper({provider,proof,cursor:start,maxWork,maxResults:1,lotPageSize,makeContract});
+ const preflight=await checkUnifiedKeeper({provider,proof,cursor:start,maxWork,maxResults:1,lotPageSize,makeContract,activityAllowed});
  if(previous&&previous.anchor.number>preflight.block.number)throw Error('UNIFIED_IDLE_CHECKPOINT_FUTURE_BLOCK');
  const step=chooseUnifiedKeeperStep(preflight,start);
  if(step.state!=='NO_DUE_CANDIDATE')return {...step,cursorPersisted:false};

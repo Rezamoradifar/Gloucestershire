@@ -8,7 +8,7 @@ import {readPinnedProof,planUnifiedPreviewSite} from './v3-unified-site-preview-
 import {unifiedProfileForFlag} from './v3-unified-release-pins.mjs';
 
 const args=process.argv.slice(2);
-const profile=unifiedProfileForFlag(['--single-capital','--daily-capital','--referral-profit','--manual-reinvest','--upline-rates','--account-reinvest','--portfolio','--plan-portfolio'].includes(args.at(-1))?args.pop():undefined);
+const profile=unifiedProfileForFlag(['--single-capital','--daily-capital','--referral-profit','--manual-reinvest','--upline-rates','--account-reinvest','--portfolio','--plan-portfolio','--server-activation','--server-policy'].includes(args.at(-1))?args.pop():undefined);
 const primary=args.at(-1)==='--primary'?Boolean(args.pop()):false;
 const writes=args.length===6&&args[5]==='--enable-testnet-wallets';
 if(primary&&(!writes||!['single-capital-testnet','referral-profit-testnet','manual-reinvest-testnet','upline-rates-testnet','account-reinvest-testnet','portfolio-testnet'].includes(profile.mode)))throw Error('UNIFIED_PRIMARY_REQUIRES_SINGLE_CAPITAL_WALLETS');

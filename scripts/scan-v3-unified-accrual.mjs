@@ -16,7 +16,7 @@ const amount=(value,name)=>{
 const copy=cursor=>({member:cursor.member,position:cursor.position,lot:cursor.lot});
 
 export async function scanUnifiedAccrual({vault,book,blockNumber,blockTimestamp,cursor,
- maxWork=20,maxResults=10,lotPageSize=8,dailyPlan=false}){
+ maxWork=20,maxResults=10,lotPageSize=8,dailyPlan=false,activityAllowed}){
  integer(blockNumber,'BLOCK');integer(blockTimestamp,'BLOCK_TIME');
  if(!cursor||typeof cursor!=='object')throw Error('INVALID_UNIFIED_CURSOR');
  const at={blockTag:blockNumber};
@@ -39,7 +39,8 @@ export async function scanUnifiedAccrual({vault,book,blockNumber,blockTimestamp,
  while(current.member<members&&work<maxWork&&selected.length<maxResults){
   const user=getAddress(await vault.memberAt(current.member,at));
   if(user===ZeroAddress)throw Error('INVALID_UNIFIED_MEMBER');
-  const eligible=dailyPlan?await vault.canSettleEarnedDays(user,at):await vault.isEligible(user,at);
+  const eligible=activityAllowed&&!activityAllowed(user)?false:
+   dailyPlan?await vault.canSettleEarnedDays(user,at):await vault.isEligible(user,at);
   if(typeof eligible!=='boolean')throw Error('INVALID_UNIFIED_ELIGIBILITY');
   if(!eligible){current.member++;current.position=0;current.lot=0;work++;continue;}
   const count=integer(await vault.positionCount(user,at),'POSITION_COUNT');

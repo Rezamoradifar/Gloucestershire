@@ -117,7 +117,13 @@ apply_release() {
   bash scripts/install-v3-unified-worker.sh "$sha" "${profile[@]}" || worker_status=$?
   case $worker_status in
     0) publish+=(--enable-testnet-wallets) ;;
-    42) echo UNIFIED_WORKER_NEEDS_TEST_GAS >&2 ;;
+    42)
+      if [[ $route_name == server-policy-test ]]; then
+        echo UNIFIED_WORKER_NEEDS_TEST_GAS_OR_EARNINGS_ROLE >&2
+      else
+        echo UNIFIED_WORKER_NEEDS_TEST_GAS >&2
+      fi
+      ;;
     *) echo UNIFIED_WORKER_INSTALLATION_FAILED >&2; return "$worker_status" ;;
   esac
   if [[ ${3:-} == --primary || ${3:-} == --primary-with-commerce ]]; then
@@ -125,7 +131,7 @@ apply_release() {
     (( worker_status == 0 )) || return "$worker_status"
   fi
   case "$route_name" in
-    portfolio-test|plan-portfolio-test)
+    portfolio-test|plan-portfolio-test|server-activation-test|server-policy-test)
       history_profile=${route_name%-test}
       # These dashboards read their ledgers through the API. Keep the served
       # website available until both history routes work over origin HTTPS.
@@ -164,6 +170,8 @@ install_and_apply() {
     manual-reinvest-test) profile=(--manual-reinvest) ;;
     portfolio-test) profile=(--portfolio) ;;
     plan-portfolio-test) profile=(--plan-portfolio) ;;
+    server-activation-test) profile=(--server-activation) ;;
+    server-policy-test) profile=(--server-policy) ;;
     account-reinvest-test) profile=(--account-reinvest) ;;
     upline-rates-test) profile=(--upline-rates) ;;
   esac
@@ -190,7 +198,7 @@ install_with_available_storage() (
 
   # The primary portfolio installers measure their worker, API and site copies at
   # their destinations. The host only needs two entries to set up this private mount.
-  if [[ $3 == portfolio-test && ( ${5:-} == --primary || ${5:-} == --primary-with-commerce || ${5:-} == --primary-site-only ) ]]; then
+  if [[ $3 == server-activation-test || $3 == server-policy-test || ( $3 == portfolio-test && ( ${5:-} == --primary || ${5:-} == --primary-with-commerce || ${5:-} == --primary-site-only ) ) ]]; then
     before_image=2002
     after_image=2000
   fi
@@ -234,13 +242,15 @@ main() {
         [[ -s $deployment_proof && ! -L $deployment_proof ]] || fail SINGLE_CAPITAL_VERIFIED_DEPLOYMENT_REQUIRED
       fi
       ;;
-    2:--daily-capital:|3:--daily-capital:--deploy-testnet|2:--referral-profit:|3:--referral-profit:--deploy-testnet|3:--referral-profit:--primary|2:--manual-reinvest:|3:--manual-reinvest:--deploy-testnet|3:--manual-reinvest:--primary|2:--upline-rates:|3:--upline-rates:--deploy-testnet|3:--upline-rates:--primary|2:--account-reinvest:|3:--account-reinvest:--deploy-testnet|3:--account-reinvest:--primary|3:--account-reinvest:--primary-with-commerce|2:--portfolio:|3:--portfolio:--deploy-testnet|3:--portfolio:--primary|3:--portfolio:--primary-with-commerce|3:--portfolio:--primary-site-only|2:--plan-portfolio:|3:--plan-portfolio:--deploy-testnet)
+    2:--daily-capital:|3:--daily-capital:--deploy-testnet|2:--referral-profit:|3:--referral-profit:--deploy-testnet|3:--referral-profit:--primary|2:--manual-reinvest:|3:--manual-reinvest:--deploy-testnet|3:--manual-reinvest:--primary|2:--upline-rates:|3:--upline-rates:--deploy-testnet|3:--upline-rates:--primary|2:--account-reinvest:|3:--account-reinvest:--deploy-testnet|3:--account-reinvest:--primary|3:--account-reinvest:--primary-with-commerce|2:--portfolio:|3:--portfolio:--deploy-testnet|3:--portfolio:--primary|3:--portfolio:--primary-with-commerce|3:--portfolio:--primary-site-only|2:--plan-portfolio:|3:--plan-portfolio:--deploy-testnet|2:--server-activation:|3:--server-activation:--deploy-testnet|2:--server-policy:|3:--server-policy:--deploy-testnet)
       route_name=${2#--}-test
       deployment_proof=/var/lib/globaldroptrade/v3-${2#--}-testnet/deployment-proof.json
       if [[ ${3:-} != --deploy-testnet ]]; then
         [[ -s $deployment_proof && ! -L $deployment_proof ]] || {
           [[ $route_name != daily-capital-test ]] || fail DAILY_CAPITAL_VERIFIED_DEPLOYMENT_REQUIRED
           [[ $route_name != plan-portfolio-test ]] || fail PLAN_PORTFOLIO_VERIFIED_DEPLOYMENT_REQUIRED
+          [[ $route_name != server-activation-test ]] || fail SERVER_ACTIVATION_VERIFIED_DEPLOYMENT_REQUIRED
+          [[ $route_name != server-policy-test ]] || fail SERVER_POLICY_VERIFIED_DEPLOYMENT_REQUIRED
           [[ $route_name != portfolio-test ]] || fail PORTFOLIO_VERIFIED_DEPLOYMENT_REQUIRED
           [[ $route_name != account-reinvest-test ]] || fail ACCOUNT_REINVEST_VERIFIED_DEPLOYMENT_REQUIRED
           [[ $route_name != upline-rates-test ]] || fail UPLINE_RATES_VERIFIED_DEPLOYMENT_REQUIRED

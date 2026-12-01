@@ -98,7 +98,9 @@ def start(unit, gas_status):
 
 if __name__ == "__main__":
     if (len(sys.argv) != 3 or sys.argv[1] not in ("global-v3-portfolio-keeper-testnet",
-            "global-v3-plan-portfolio-keeper-testnet") or sys.argv[2] not in ("0", "42")):
+            "global-v3-plan-portfolio-keeper-testnet", "global-v3-server-activation-keeper-testnet",
+            "global-v3-server-policy-keeper-testnet")
+            or sys.argv[2] not in ("0", "42")):
         sys.exit("UNIFIED_WORKER_INVALID_ARGUMENTS")
     try:
         sys.exit(start(sys.argv[1], int(sys.argv[2])))

@@ -7,7 +7,7 @@ umask 077
 profile=()
 route_name=unified-test
 expected_proof=/var/lib/globaldroptrade/v3-unified-testnet/deployment-proof.json
-if [[ ${1:-} == --single-capital || ${1:-} == --daily-capital || ${1:-} == --referral-profit || ${1:-} == --manual-reinvest || ${1:-} == --upline-rates || ${1:-} == --account-reinvest || ${1:-} == --portfolio || ${1:-} == --plan-portfolio ]]; then
+if [[ ${1:-} == --single-capital || ${1:-} == --daily-capital || ${1:-} == --referral-profit || ${1:-} == --manual-reinvest || ${1:-} == --upline-rates || ${1:-} == --account-reinvest || ${1:-} == --portfolio || ${1:-} == --plan-portfolio || ${1:-} == --server-activation || ${1:-} == --server-policy ]]; then
   name=${1#--}
   profile=("$1")
   shift
@@ -100,7 +100,7 @@ if [[ $route_name == portfolio-test || $route_name == plan-portfolio-test ]]; th
  curl -fsS --noproxy '*' --max-time 15 --resolve globaldroptrade.com:443:127.0.0.1 https://globaldroptrade.com/account-reinvest-test/ -o "$work/account-before.html"
  cmp -s "$site_root/account-reinvest-test/index.html" "$work/account-before.html" || { echo UNIFIED_SITE_LEGACY_CHANGED; exit 1; }
 fi
-if [[ $route_name == plan-portfolio-test && -d $site_root/portfolio-test ]]; then
+if [[ ( $route_name == plan-portfolio-test || $route_name == server-activation-test || $route_name == server-policy-test ) && -d $site_root/portfolio-test ]]; then
  curl -fsS --noproxy '*' --max-time 15 --resolve globaldroptrade.com:443:127.0.0.1 https://globaldroptrade.com/portfolio-test/ -o "$work/portfolio-before.html"
  cmp -s "$site_root/portfolio-test/index.html" "$work/portfolio-before.html" || { echo UNIFIED_SITE_LEGACY_CHANGED; exit 1; }
 fi

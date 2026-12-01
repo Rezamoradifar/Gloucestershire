@@ -140,7 +140,7 @@ export default function V3Dashboard(){
  const [adminSection,setAdminSection]=useState<AdminSection>('settlements');
  const support=useMemo(()=>config?.unified?.portfolio?portfolioSupport(config.address,wallet,{token:''}):null,
   [config,wallet,walletSession.version]);
- const panelClient=useMemo(()=>support&&config&&wallet&&chain===97?portfolioActivity(config.address,wallet,support.request):null,
+ const panelClient=useMemo(()=>support&&config&&(!config.unified?.serverActivation||config.unified.serverPolicy)&&wallet&&chain===97?portfolioActivity(config.address,wallet,support.request):null,
   [support,config,wallet,chain]);
  const [selectedItem,setSelectedItem]=useState<{id:string;scope:string}|null>(null);
  const selectionScope=[walletSession.version,config?.address].join('/');
@@ -499,6 +499,7 @@ export default function V3Dashboard(){
  const renewalIssue=sponsorIssue&&sponsorIssue.scope===reviewKey&&sponsorIssue.lastCheckIn===view?.lastCheckIn?sponsorIssue.message:undefined;
  async function checkInUnified(){
   if(busy||inFlight.current)return;
+  if(config?.unified?.serverActivation)return;
   if(unifiedReadOnly){setError('The unified testnet preview is read-only.');return;}
   if(!wallet||!config?.unified||chain!==97||!view){setError('Connect and verify your BNB Testnet account.');return;}
   if(pendingReviewGate()){setError('Check your wallet transaction history before trying again.');return;}
@@ -827,8 +828,8 @@ export default function V3Dashboard(){
      {tab==='overview'&&<>
       {!view.portfolio&&<V3CycleCard view={view} busy={busy||reviewRequired||unifiedReadOnly} onCheckIn={checkIn} onPositions={()=>navigate('positions')} unifiedEnabled={unifiedEnabled}/>}
       {config.unified&&<V3UnifiedActivity view={view} busy={busy||reviewRequired} readOnly={unifiedReadOnly} onCheckIn={checkIn}/>}
-      <div className="gv3-cycle-note"><CheckCircle2 size={16}/> Last confirmed check-in: {formatUtcTime(view.lastCheckIn)}.
-       {!config.unified&&` ${due.length} positions due at the last verified block.`} Automatic posting needs an eligible check-in and a funded testnet keeper.</div>
+      {!view.serverPolicy&&<div className="gv3-cycle-note"><CheckCircle2 size={16}/> {view.serverActivation?'Last confirmed server activation':'Last confirmed check-in'}: {formatUtcTime(view.lastCheckIn)}.
+       {!config.unified&&` ${due.length} positions due at the last verified block.`} {view.serverActivation?'Earnings require an active window and a funded testnet keeper.':'Automatic posting needs an eligible check-in and a funded testnet keeper.'}</div>}
      </>}
      {tab==='positions'&&<>
       {portfolioTiming}

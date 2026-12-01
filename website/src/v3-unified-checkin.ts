@@ -12,6 +12,7 @@ export async function sendV3UnifiedCheckIn(walletProvider:Eip1193Provider,wallet
  config:V3SiteReleaseConfig|null,options:{enabled?:boolean;onProgress?:V3TransactionProgressCallback}={}){
  if(options.enabled!==true)throw Error('The unified testnet preview is read-only.');
  if(!config?.unified)throw Error('The verified unified testnet contract is required.');
+ if(config.unified.serverActivation)throw Error('The server manages activation for this test release.');
  const who=getAddress(wallet),notify=(step:'preflight'|'simulation')=>{
   try{options.onProgress?.({step,action:'check_in'});}catch{/* Presentation must not affect transactions. */}
  };

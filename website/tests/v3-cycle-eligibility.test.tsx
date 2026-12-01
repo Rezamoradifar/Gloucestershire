@@ -54,6 +54,26 @@ describe('V3 cycle eligibility presentation',()=>{
   expect(html).not.toMatch(/<button[^>]*class="gdp-sign-activity"[^>]*disabled/);
   expect(html).toMatch(/<button[^>]*disabled[^>]*>Renew earnings · Free/);
  });
+ it('shows only confirmed server activation and removes wallet renewal actions for V9',()=>{
+  const view={portfolio:true as const,serverActivation:true as const,unifiedPage:null};
+  const active=render(view);
+  expect(active).toContain('Server-managed earnings activation');
+  expect(active).toContain('Active until 1970-01-02 02:30:00 UTC');
+  expect(active).toContain('No wallet signature or fee is required.');
+  expect(active).not.toContain('gdp-sign-activity');
+  expect(active).not.toContain('Renew earnings');
+  expect(render({...view,lastCheckIn:0,eligible:false})).toContain('Waiting for server activation.');
+  expect(render({...view,asOf:100000})).toContain('Expired. Waiting for server renewal.');
+  expect(render({...view,eligible:false,suspended:true})).toContain('This test account is suspended.');
+ });
+ it('never treats chain eligibility or an old chain timestamp as server activity in V10',()=>{
+  const html=render({portfolio:true,serverActivation:true,serverPolicy:true,unifiedPage:null});
+  expect(html).toContain('Server earnings activity');
+  expect(html).toContain('Server activity status unavailable');
+  expect(html).not.toContain('Active until');
+  expect(html).not.toContain('gdp-sign-activity');
+  expect(html).not.toContain('Renew earnings');
+ });
  it('keeps the Pro tier visible after expiry and distinguishes both blockers for a due lot',()=>{
   const account={portfolio:true as const,tier:3,capital:parseEther('49000'),asOf:100000,lastCheckIn:1000,
    keeper:{operator:'keeper',gasWei:800000000000000n},

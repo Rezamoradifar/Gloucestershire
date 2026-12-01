@@ -5,9 +5,11 @@ import path from 'node:path';
 import {getAddress,isAddress,verifyMessage} from 'ethers';
 import {initializeNotifications,communityEvent,notificationFeed,initialTestNotice,replaceInitialTestNotice} from './portfolio-notifications.mjs';
 import {telegramSettings,createTelegramDelivery,telegramStatus,reconcileTelegram,recoverTelegram} from './portfolio-telegram.mjs';
+import {readServerActivity} from '../scripts/v3-server-activity-policy.mjs';
+import {SERVER_ACTIVATION_PROFILE,SERVER_POLICY_PROFILE} from '../scripts/v3-unified-release-pins.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const text=(v,max)=>{if(typeof v!=='string'||!v.trim()||v.trim().length>max)throw fail(400,`Text must contain 1–${max} characters.`);return v.trim();};
-export async function createCommunity({file,owner,isAdmin,chainId,contract,origin='https://globaldroptrade.com',now=Date.now,prefix='/api/community/',telegram=null}){
+export async function createCommunity({file,owner,isAdmin,chainId,contract,origin='https://globaldroptrade.com',now=Date.now,prefix='/api/community/',telegram=null,serverActivation=false,serverPolicy}){
  const portfolio=chainId===97 && isAddress(contract) && prefix==='/api/v3/community/'+contract.toLowerCase()+'/';
  if((portfolio&&typeof isAdmin!=='function')||(!portfolio&&!['/api/community/','/api/v2/community/'].includes(prefix)))throw Error('Community API prefix is not approved.');
  let state;try{state=JSON.parse(await readFile(file,'utf8'));if(state.version!==1||!Array.isArray(state.tickets)||!Array.isArray(state.announcements))throw Error('Invalid community data');}catch(e){if(e.code!=='ENOENT')throw e;state={version:1,tickets:[],announcements:[]};}
@@ -74,6 +76,8 @@ export async function createCommunity({file,owner,isAdmin,chainId,contract,origi
  }
  const activityRoute=portfolio && route.startsWith('activity/');
  if(activityRoute){
+  if(serverActivation||(serverPolicy&&(route!=='activity/status'||method!=='GET')))
+   throw fail(404,'Earnings activation is managed by the server.');
   const from=req.headers.origin;
   const allowedOrigin=from===origin || (origin==='https://globaldroptrade.com' && from==='https://www.globaldroptrade.com');
   if((from!==undefined&&!allowedOrigin)||req.headers['sec-fetch-site']==='cross-site')throw fail(403,'Activity belongs to another website.');
@@ -86,7 +90,8 @@ export async function createCommunity({file,owner,isAdmin,chainId,contract,origi
   const address=url.searchParams.get('wallet');
   if(!isAddress(address))throw fail(400,'Invalid wallet.');
   const wallet=getAddress(address);
-  send(200,activityStatus(wallet,state.panelActivity?.[wallet]??null));return true;
+  const status=serverPolicy?serverPolicy(contract,wallet):activityStatus(wallet,state.panelActivity?.[wallet]??null);
+  send(200,status);return true;
  }
  const activityChallenge=activityRoute&&route==='activity/challenge';
  if((route==='challenge'||activityChallenge)&&method==='POST'){
@@ -251,14 +256,17 @@ export async function createCommunity({file,owner,isAdmin,chainId,contract,origi
 
 // Keep each portfolio's tickets, one-use challenges and sessions in its own namespace.
 export function createPortfolioCommunity(reader,{directory='/var/lib/globaldroptrade-api/v3',origin,now,
- telegram=telegramSettings(),deliveryOptions}={}){
+ telegram=telegramSettings(),deliveryOptions,policyStatus=readServerActivity}={}){
  const stores=new Map();
  function open(vault,authority){
   if(!stores.has(vault)){
    const key=vault.toLowerCase();
    const delivery=key===telegram?.vault?createTelegramDelivery(telegram,deliveryOptions):null;
+   const profile=reader?.portfolioProfiles?.find(({proof})=>proof.vault.toLowerCase()===key)?.profile;
    const job=createCommunity({file:path.join(directory,key,'community.json'),prefix:'/api/v3/community/'+key+'/',
-    chainId:97,contract:vault,origin,now,isAdmin:authority,telegram:delivery}).catch(error=>{stores.delete(vault);throw error;});
+    chainId:97,contract:vault,origin,now,isAdmin:authority,telegram:delivery,
+    serverActivation:profile===SERVER_ACTIVATION_PROFILE,
+    serverPolicy:profile===SERVER_POLICY_PROFILE?policyStatus:undefined}).catch(error=>{stores.delete(vault);throw error;});
    stores.set(vault,job);
   }
   return stores.get(vault);

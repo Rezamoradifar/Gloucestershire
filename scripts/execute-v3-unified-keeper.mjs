@@ -5,6 +5,7 @@ import {Interface,Transaction,Wallet,getAddress,keccak256,toQuantity} from 'ethe
 import {simulateUnifiedAccrual} from './simulate-v3-unified-keeper.mjs';
 import {openUnifiedJournal} from './v3-unified-keeper-journal.mjs';
 import {waitV3KeeperReceipt} from './v3-keeper-receipt-poll.mjs';
+import {SERVER_POLICY_PROFILE} from './v3-unified-release-pins.mjs';
 
 const ABI=new Interface([
  'function accrueDaily(address,uint256)',
@@ -71,7 +72,7 @@ export async function executeUnifiedAccrual(options){
 
 // The complete cycle holds the same journal lock through scanning, sending
 // and checkpointing. The single-candidate API still acquires its own lock.
-export async function executeWithKeeperLock({provider,signer,proof,candidate,journal,waitReceipt=waitV3KeeperReceipt}){
+export async function executeWithKeeperLock({provider,signer,proof,candidate,journal,waitReceipt=waitV3KeeperReceipt,activityAllowed}){
  if(!(signer instanceof Wallet)||signer.provider!==provider)throw Error('UNIFIED_LOCAL_GAS_WALLET_REQUIRED');
  const retryCursor=cursor(candidate?.retryCursor),nextCursor=cursor(candidate?.nextCursor);
  const previous=journal.read();
@@ -85,6 +86,11 @@ export async function executeWithKeeperLock({provider,signer,proof,candidate,jou
  ]);
  if(!Number.isSafeInteger(latest)||latest<0||pending!==latest)throw Error('UNIFIED_KEEPER_PENDING_NONCE_NEEDS_REVIEW');
  const data=ABI.encodeFunctionData(simulation.method,simulation.args);
+ const checkActivity=()=>{
+  if(proof.status===SERVER_POLICY_PROFILE.status&&!activityAllowed?.(simulation.member))
+   throw Error('UNIFIED_SERVER_POLICY_INACTIVE');
+ };
+ checkActivity();
  const raw=await signer.signTransaction({chainId:97,type:0,nonce:latest,to:simulation.vault,
   value:0n,data,gasLimit:simulation.gasLimit,gasPrice:simulation.gasPrice});
  const signed=Transaction.from(raw),hash=keccak256(raw);
@@ -93,6 +99,7 @@ export async function executeWithKeeperLock({provider,signer,proof,candidate,jou
     signed.data.toLowerCase()!==data.toLowerCase()||signed.gasLimit!==simulation.gasLimit||
     signed.gasPrice!==simulation.gasPrice||signed.hash?.toLowerCase()!==hash.toLowerCase())
   throw Error('UNIFIED_SIGNED_TRANSACTION_MISMATCH');
+ checkActivity();
  journal.prepare({status:'PREPARED',chainId:97,hash,nonce:latest,operator,vault:simulation.vault,
   member:simulation.member,positionId:simulation.positionId,method:simulation.method,
   transactionData:data,rawTransaction:raw,gasLimit:simulation.gasLimit.toString(),gasPrice:simulation.gasPrice.toString(),

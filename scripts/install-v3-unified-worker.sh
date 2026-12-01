@@ -15,7 +15,7 @@ key=$config/v3-unified-keeper-testnet-gas-only.key
 profile=()
 case $#:${2:-} in
   1:) ;;
-  2:--single-capital|2:--daily-capital|2:--referral-profit|2:--manual-reinvest|2:--upline-rates|2:--account-reinvest|2:--portfolio|2:--plan-portfolio)
+  2:--single-capital|2:--daily-capital|2:--referral-profit|2:--manual-reinvest|2:--upline-rates|2:--account-reinvest|2:--portfolio|2:--plan-portfolio|2:--server-activation|2:--server-policy)
     name=${2#--}
     root=/opt/global-v3-$name-worker
     proof=/var/lib/globaldroptrade/v3-$name-testnet/deployment-proof.json
@@ -52,7 +52,7 @@ trap cleanup EXIT
 if [[ ! -e $release && ! -L $release ]]; then
   code="$work/code"
   checkout=$(pwd -P)
-  if [[ ${profile[0]:-} == --portfolio && $checkout =~ ^/opt/global-v3-unified-run\.[a-zA-Z0-9]{8}/release$ &&
+  if [[ ( ${profile[0]:-} == --portfolio || ${profile[0]:-} == --server-activation || ${profile[0]:-} == --server-policy ) && $checkout =~ ^/opt/global-v3-unified-run\.[a-zA-Z0-9]{8}/release$ &&
         $(stat -c %d "$checkout") != "$(stat -c %d "$work")" ]]; then
     # npm's temporary files and the complete dependency tree stay on the private
     # build filesystem until the standalone release has a known inode cost.
@@ -86,7 +86,7 @@ if ! getent passwd "$user" >/dev/null; then
 fi
 [[ $(getent passwd "$user" | cut -d: -f6,7) == /nonexistent:/usr/sbin/nologin && $(id -u "$user") != 0 && $(id -Gn "$user") == "$user" ]]
 public_run=''
-if [[ ${profile[0]:-} == --portfolio || ${profile[0]:-} == --plan-portfolio ]]; then
+if [[ ${profile[0]:-} == --portfolio || ${profile[0]:-} == --plan-portfolio || ${profile[0]:-} == --server-activation || ${profile[0]:-} == --server-policy ]]; then
   public_dir="/var/lib/$unit-public"
   [[ ! -L $public_dir && ( ! -e $public_dir || -d $public_dir ) ]]
   install -d -m 0755 -o "$user" -g "$user" "$public_dir"
@@ -153,7 +153,12 @@ fi
 systemctl enable --now "$unit.timer"
 systemctl is-active --quiet "$unit.timer"
 if (( gas_status == 42 )); then
+  if [[ ${profile[0]:-} == --server-policy ]]; then
+    echo UNIFIED_TESTNET_WORKER_WAITING_FOR_GAS_OR_EARNINGS_ROLE
+    exit 42
+  fi
   echo UNIFIED_TESTNET_WORKER_WAITING_FOR_TEST_GAS
+  if [[ ${profile[0]:-} == --server-activation ]]; then exit 42; fi
 else
   echo UNIFIED_TESTNET_WORKER_ACTIVE
 fi

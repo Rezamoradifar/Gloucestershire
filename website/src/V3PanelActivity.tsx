@@ -57,7 +57,7 @@ export default function V3PanelActivity({view,client,activate,busy,refreshId,est
  const cooldown=Boolean(active&&started&&now<started+3600);
  const disabled=busy||pending||cooldown||!client||!activate||view.suspended||view.paused;
  return <>
-  <div className="gdp-clock gdp-activity-clock" data-active={active}>
+  {!view.serverActivation&&<div className="gdp-clock gdp-activity-clock" data-active={active}>
    <h3><ShieldCheck size={17} aria-hidden="true"/>24-hour panel activity</h3>
    <div role="timer" aria-live="off" aria-label="Panel activity countdown"><DigitalValue size="clock"
     value={expires?v3Countdown(Math.max(0,expires-now)):'--:--:--'}/></div>
@@ -70,7 +70,7 @@ export default function V3PanelActivity({view,client,activate,busy,refreshId,est
      'Renewal opens '+formatUtcTime(started+3600)+'.':'Sign one wallet message. No network fee.'}</small>
    </>}
    {message&&<p role="status">{message}</p>}
-  </div>
+  </div>}
   {view.registered&&<div className="gdp-clock gdp-panel-earnings" aria-label="Personal account earnings">
    <div><h3>Recorded personal earnings</h3><strong>{money(availableAccountEarnings(view).personal)} USDT</strong>
     <small>Available personal profit at verified block {view.block.toLocaleString('en-US')}.</small></div>
