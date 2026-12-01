@@ -1,5 +1,5 @@
 import {getAddress, isAddress, ZeroAddress} from 'ethers';
-import {decodeV3HistoryLogs, type V3HistoryAnchor, type V3RawHistoryLog} from './v3-history';
+import {decodeV3HistoryLogs, type V3HistoryAnchor, type V3HistoryCategory, type V3RawHistoryLog} from './v3-history';
 import type {V3HistoryQuery, V3SearchProgress} from './v3-history-search';
 import {V3_TEST_TOKEN, type V3SiteReleaseConfig} from './v3-site-config';
 import type {V3Withdrawal} from './v3-chain';
@@ -52,11 +52,12 @@ async function read(endpoint:string,request:HistoryRequest,anchor:V3WithdrawalAn
 
 type ServerLog=V3RawHistoryLog&{timestamp:number};
 type HistoryWire=Header&{range:Range;logs:ServerLog[];requestIds:string[]};
-async function history(request:HistoryRequest,query:V3HistoryQuery|null,anchor:V3HistoryAnchor|null,window?:Range){
+async function history(request:HistoryRequest,query:V3HistoryQuery|null,anchor:V3HistoryAnchor|null,window?:Range,
+ category:'all'|V3HistoryCategory=query?.category??'all'){
  const params=new URLSearchParams();
  if(window){
   params.set('from',String(window.from));params.set('to',String(window.to));
-  if(query&&query.category!=='all')params.set('category',query.category);
+  if(category!=='all')params.set('category',category);
  }else if(query){
   if(hash(query.text.trim()))params.set('tx',query.text.trim().toLowerCase());
   if(query.start!==undefined)params.set('start',String(query.start));
@@ -88,8 +89,14 @@ async function history(request:HistoryRequest,query:V3HistoryQuery|null,anchor:V
  let decoded;
  try{decoded=decodeV3HistoryLogs(v.logs,getAddress(v.vault),getAddress(v.wallet),getAddress(v.network),v.range,ids);}
  catch{throw new HistoryServerError('The history server returned events that do not reconcile for this wallet. Refresh to retry.');}
+ if(category!=='all')verify(decoded.items.every(item=>item.category===category));
  for(const item of decoded.items)item.timestamp=times.get(item.block);
  return {anchor:v.anchor,range:v.range,items:decoded.items};
+}
+
+export async function readServerRecentDeposits(request:HistoryRequest){
+ const {anchor}=await history(request,null,null);
+ return history(request,null,anchor,{from:Math.max(anchor.firstBlock,anchor.block-1999),to:anchor.block},'deposits');
 }
 
 export async function readServerHistoryPage(request:HistoryRequest,page:number,anchor:V3HistoryAnchor|null,to?:number){

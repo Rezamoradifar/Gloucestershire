@@ -9,7 +9,7 @@ import type {V3SiteReleaseConfig} from './v3-site-config';
 
 const events=new Interface(V3_ABI);
 export async function sendV3UnifiedCheckIn(walletProvider:Eip1193Provider,wallet:string,
- config:V3SiteReleaseConfig|null,options:{enabled?:boolean;payWithWallet?:boolean;onProgress?:V3TransactionProgressCallback}={}){
+ config:V3SiteReleaseConfig|null,options:{enabled?:boolean;onProgress?:V3TransactionProgressCallback}={}){
  if(options.enabled!==true)throw Error('The unified testnet preview is read-only.');
  if(!config?.unified)throw Error('The verified unified testnet contract is required.');
  const who=getAddress(wallet),notify=(step:'preflight'|'simulation')=>{
@@ -33,15 +33,14 @@ export async function sendV3UnifiedCheckIn(walletProvider:Eip1193Provider,wallet
    throw Error('Check-in is still on cooldown.');
   notify('simulation');
   const portfolio=config.unified.portfolio===true;
-  const sponsored=portfolio&&options.payWithWallet!==true;
-  const gas=sponsored?{gasLimit:await checkedGasLimit(session,vault,'checkIn',[],who,0n),gasPrice:0n}:
+  const gas=portfolio?{gasLimit:await checkedGasLimit(session,vault,'checkIn',[],who,0n),gasPrice:0n}:
    await checkedGas(session,vault,'checkIn',[],who);
   const canonical=await provider.send('eth_getBlockByNumber',[toQuantity(block.number),false]);
   if(!block.hash||!canonical?.hash||String(canonical.hash).toLowerCase()!==block.hash.toLowerCase())
    throw Error('The verified check-in block changed; refresh before continuing.');
   const data=events.encodeFunctionData('checkIn',[]);
   let receipt;
-  if(sponsored){
+  if(portfolio){
    const nonce=await provider.getTransactionCount(who,'pending');
    receipt=await sendSponsoredCheckIn(walletProvider,who,config,gas.gasLimit,nonce,options.onProgress);
   }else{

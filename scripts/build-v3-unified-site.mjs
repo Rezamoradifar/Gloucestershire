@@ -3,7 +3,7 @@ import {execFileSync,spawnSync} from 'node:child_process';
 import path from 'node:path';
 import {withUnifiedReadRpc} from './v3-unified-verification-rpc.mjs';
 import {recheckUnifiedBlock} from './verify-v3-unified-deployment.mjs';
-import {verifyActiveWorker} from './v3-unified-worker-readiness.mjs';
+import {siteWorkerSource,verifyActiveWorker} from './v3-unified-worker-readiness.mjs';
 import {readPinnedProof,planUnifiedPreviewSite} from './v3-unified-site-preview-preflight.mjs';
 import {unifiedProfileForFlag} from './v3-unified-release-pins.mjs';
 
@@ -24,7 +24,7 @@ execFileSync('git',['diff','--quiet','HEAD','--']);
 const proof=readPinnedProof(proofPath,digest);
 const verifyPlan=provider=>planUnifiedPreviewSite({provider,proof,sourceSha:actual,expectedSourceSha:sha,profile});
 const plan=await withUnifiedReadRpc(rpc,'pre-build',verifyPlan);
-const worker={sha,digest,vault:proof.vault};
+const worker={sha:primary?siteWorkerSource(sha,profile):sha,digest,vault:proof.vault};
 let workerReady;
 if(writes)workerReady=verifyActiveWorker(worker,profile);
 const clean={...process.env};
@@ -42,6 +42,7 @@ if(writes&&profile.mode!=='unified-testnet')
 if(primary){
  releaseEnv.VITE_V3_LANDING_AT_ROOT='true';
  releaseEnv.VITE_V3_UNIFIED_PRIMARY=profile.mode;
+ if(profile.mode==='portfolio-testnet')releaseEnv.VITE_V3_SOURCE_SHA=sha;
 }
 run(['run','build','--prefix','website'],releaseEnv);
 await withUnifiedReadRpc(rpc,'post-build',async provider=>{

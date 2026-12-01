@@ -46,7 +46,10 @@ fi
 node() {
   printf '%s\n' "${*:2}" >> "$TRACE"
   case "$2" in
-    --install) return "$PRIMARY_RESULT" ;;
+    --install)
+      if [[ ${GLOBAL_V3_PRIMARY_SITE_ONLY:-} == 1 ]]; then echo site-only >> "$TRACE"; fi
+      return "$PRIMARY_RESULT"
+      ;;
     --check) return "$CHECK_RESULT" ;;
     --deploy-testnet) printf '{"vault":"isolated"}\n' > "$TEST_PROOF"; return "$DEPLOY_RESULT" ;;
     --recover-existing)
@@ -280,6 +283,23 @@ class ApplyTestnet(unittest.TestCase):
                     self.assertIn("GLOBAL_PANEL_HISTORY_API_NOT_READY", stopped.stderr)
                     self.assertFalse(any(c.startswith(("--install", "scripts/install-v3-unified-test-site")) for c in calls))
 
+    def test_site_only_uses_the_portfolio_proof_and_api_without_reinstalling_services(self):
+        settings = {'PORTFOLIO_KIND': 'portfolio', 'DEPLOY_OPTION': '--primary-site-only'}
+        blocked, calls = self.apply(**settings)
+        self.assertNotEqual(blocked.returncode, 0)
+        self.assertEqual(calls, [])
+
+        self.proof.write_bytes(PROOF)
+        blocked, calls = self.apply(HISTORY_RESULT='21', **settings)
+        self.assertEqual(blocked.returncode, 21)
+        self.assertEqual(calls, [f'--verify-existing {READ_RPC} --portfolio', 'history domain portfolio'])
+
+        published, calls = self.apply(**settings)
+        self.assertEqual(published.returncode, 0, published.stderr)
+        self.assertEqual(calls, [f'--verify-existing {READ_RPC} --portfolio', 'history domain portfolio',
+                                 f'--install {REVISION} {DIGEST} {SIGN_RPC} --portfolio', 'site-only'])
+        self.assertIn('GLOBAL_LIVE_DEPOSITS_SITE_INSTALLED', published.stdout)
+
     def test_manual_reinvest_reuses_its_own_proof_and_worker_for_primary(self):
         result, calls = self.apply(MANUAL_REINVEST="1", DEPLOY_OPTION="--primary")
         self.assertNotEqual(result.returncode, 0)
@@ -328,6 +348,11 @@ df() {
   printf 'Filesystem total used available\nfixture 0 0 %s\n' "$value"
 }
 install_and_apply() { printf '%s\n' "$@" > "$TRACE"; }
+if [[ ${MOCK_MOUNT:-0} == 1 ]]; then
+  fallocate() { :; }
+  mkfs.ext4() { :; }
+  unshare() { printf '%s\n' "${@:12:1}" "${@:14}" > "$TRACE"; }
+fi
 install_with_available_storage "$WORK" "$REVISION" "${TEST_ROUTE:-single-capital-test}" /var/lib/example/proof.json "${TEST_OPTION:---primary}"
 """
         env = dict(self.env, **changes)
@@ -355,7 +380,8 @@ install_with_available_storage "$WORK" "$REVISION" "${TEST_ROUTE:-single-capital
     def test_reported_shortfall_uses_private_ext4_and_cleans_up_after_success_and_failure(self):
         for route, option, inodes, kib in [
                 ('single-capital-test', '--primary', '92667', '10037276'),
-                ('portfolio-test', '--primary-with-commerce', '7519', '5908864')]:
+                ('portfolio-test', '--primary-with-commerce', '7519', '5908864'),
+                ('portfolio-test', '--primary-site-only', '2906', '5836464')]:
             for status in (0, 37):
                 with self.subTest(route=route, status=status):
                     result = self.invoke(TEST_ROUTE=route, TEST_OPTION=option, TEST_INODES=inodes,
@@ -377,6 +403,16 @@ install_with_available_storage "$WORK" "$REVISION" "${TEST_ROUTE:-single-capital
                 self.assertIn('UNIFIED_INSUFFICIENT_CAPACITY', result.stderr)
                 self.assertFalse(self.trace.exists())
                 self.assert_clean()
+
+    def test_site_only_meets_capacity_checks_at_reported_inode_count(self):
+        result = self.invoke(TEST_ROUTE='portfolio-test', TEST_OPTION='--primary-site-only',
+                             TEST_INODES='2906', TEST_KIB='5836464', MOCK_MOUNT='1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('UNIFIED_USING_PRIVATE_INODE_WORKSPACE', result.stdout)
+        stage, *args = self.trace.read_text().splitlines()
+        self.assertNotEqual(stage, str(self.work))
+        self.assertEqual(args, [REVISION, 'portfolio-test', '/var/lib/example/proof.json', '--primary-site-only'])
+        self.assert_clean()
 
 
 class PersistentCopyCapacity(unittest.TestCase):

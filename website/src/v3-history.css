@@ -23,3 +23,10 @@
 .gv3-payout-proof,.gv3-payout-proof>div,.gv3-payout-proof label{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
 .gv3-payout-proof input{min-width:0;width:100%;box-sizing:border-box}
 .gv3-payout-proof button,.gv3-payout-proof a{min-height:44px;white-space:normal}
+
+.gv3-live-deposits .gv1-panel-title{flex-wrap:wrap}
+.gv3-live-deposits .gv1-text-button{min-height:44px}
+.gv3-live-deposit-list{list-style:none;padding:0;margin:8px 0}
+.gv3-live-deposit-list li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--glass-line)}
+.gv3-live-deposit-list li>span{display:grid;gap:3px;overflow-wrap:anywhere}
+.gv3-live-deposit-list small{color:var(--glass-muted)}
