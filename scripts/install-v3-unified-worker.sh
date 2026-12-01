@@ -43,13 +43,32 @@ done
 exec 9>"$root/.install.lock"
 flock -n 9 || { echo UNIFIED_WORKER_INSTALL_IN_PROGRESS; exit 1; }
 work=$(mktemp -d "$root/.install.XXXXXXXX")
-trap 'rm -rf -- "$work"' EXIT
+private_code=''
+cleanup() {
+  rm -rf -- "$work"
+  if [[ -n $private_code ]]; then rm -rf -- "$private_code"; fi
+}
+trap cleanup EXIT
 if [[ ! -e $release && ! -L $release ]]; then
-  mkdir "$work/code"
-  git archive "$sha" scripts package.json package-lock.json | tar -x -C "$work/code"
-  (cd "$work/code" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
-  printf '%s\n' "$sha" > "$work/code/.release"
-  chmod -R u=rwX,go=rX "$work/code"
+  code="$work/code"
+  checkout=$(pwd -P)
+  if [[ ${profile[0]:-} == --portfolio && $checkout =~ ^/opt/global-v3-unified-run\.[a-zA-Z0-9]{8}/release$ &&
+        $(stat -c %d "$checkout") != "$(stat -c %d "$work")" ]]; then
+    # npm's temporary files and the complete dependency tree stay on the private
+    # build filesystem until the standalone release has a known inode cost.
+    private_code=$(mktemp -d -- "${checkout%/*}/worker-code.XXXXXXXX")
+    code=$private_code
+  else
+    mkdir "$code"
+  fi
+  git archive "$sha" scripts package.json package-lock.json | tar -x -C "$code"
+  (cd "$code" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
+  printf '%s\n' "$sha" > "$code/.release"
+  chmod -R u=rwX,go=rX "$code"
+  if [[ -n $private_code ]]; then
+    python3 scripts/check-v3-install-inodes.py "$root" "$code"
+    cp -a -- "$code" "$work/code"
+  fi
   mv -T "$work/code" "$release"
 fi
 [[ -d $release && ! -L $release && $(stat -c %u "$release") == 0 &&

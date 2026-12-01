@@ -109,6 +109,12 @@ async function main(){
      throw Error('GLOBAL_PRIMARY_PREVIOUS_ACCOUNT_UNAVAILABLE');
     run(['python3','scripts/check-v3-unified-route.py',previous,work,'--'+previousProfile.mode.replace('-testnet','')]);
    }
+   if(profile===PORTFOLIO_PROFILE){
+    // Account for the uploaded route, main site and rollback files together
+    // when the web root and backup directory share a filesystem.
+    const dist='website/dist';
+    run(['python3','scripts/check-v3-install-inodes.py',root,dist,root,dist,'/var/backups/globaldroptrade',dist]);
+   }
    run(['bash','scripts/install-v3-unified-test-site.sh',flag,'--install-built',sha,
     proofPath,digest,rpc,'--enable-testnet-wallets'],env);
    run(['bash','ubuntu-global-v2-site.sh','--install'],env);

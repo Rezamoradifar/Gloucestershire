@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
+from types import SimpleNamespace
 
 SOURCE = Path(__file__).resolve().parents[1] / "scripts/apply-v3-unified-testnet.sh"
 REVISION = "a" * 40
@@ -327,7 +328,7 @@ df() {
   printf 'Filesystem total used available\nfixture 0 0 %s\n' "$value"
 }
 install_and_apply() { printf '%s\n' "$@" > "$TRACE"; }
-install_with_available_storage "$WORK" "$REVISION" single-capital-test /var/lib/example/proof.json --primary
+install_with_available_storage "$WORK" "$REVISION" "${TEST_ROUTE:-single-capital-test}" /var/lib/example/proof.json "${TEST_OPTION:---primary}"
 """
         env = dict(self.env, **changes)
         return subprocess.run(["bash", "-c", harness], cwd=self.checkout, env=env,
@@ -352,16 +353,56 @@ install_with_available_storage "$WORK" "$REVISION" single-capital-test /var/lib/
 
     @unittest.skipUnless(os.geteuid() == 0, "the private ext4 mount needs root")
     def test_reported_shortfall_uses_private_ext4_and_cleans_up_after_success_and_failure(self):
-        for status in (0, 37):
-            with self.subTest(status=status):
-                result = self.invoke(INSTALL_STATUS=str(status))
-                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
-                self.assertIn("UNIFIED_USING_PRIVATE_INODE_WORKSPACE", result.stdout)
-                stage, *args = self.trace.read_text().splitlines()
-                self.assertNotEqual(stage, str(self.work))
-                self.assertEqual(args, [REVISION, "single-capital-test", "/var/lib/example/proof.json", "--primary"])
+        for route, option, inodes, kib in [
+                ('single-capital-test', '--primary', '92667', '10037276'),
+                ('portfolio-test', '--primary-with-commerce', '7519', '5908864')]:
+            for status in (0, 37):
+                with self.subTest(route=route, status=status):
+                    result = self.invoke(TEST_ROUTE=route, TEST_OPTION=option, TEST_INODES=inodes,
+                                         TEST_KIB=kib, INSTALL_STATUS=str(status))
+                    self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+                    self.assertIn("UNIFIED_USING_PRIVATE_INODE_WORKSPACE", result.stdout)
+                    stage, *args = self.trace.read_text().splitlines()
+                    self.assertNotEqual(stage, str(self.work))
+                    self.assertEqual(args, [REVISION, route, "/var/lib/example/proof.json", option])
+                    self.assert_clean()
+                    self.trace.unlink()
+
+    def test_portfolio_keeps_host_inode_and_byte_reserves_before_allocating_image(self):
+        for inodes, kib in [('2001', '5908864'), ('7519', '4194303')]:
+            with self.subTest(inodes=inodes, kib=kib):
+                result = self.invoke(TEST_ROUTE='portfolio-test', TEST_OPTION='--primary-with-commerce',
+                                     TEST_INODES=inodes, TEST_KIB=kib)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('UNIFIED_INSUFFICIENT_CAPACITY', result.stderr)
+                self.assertFalse(self.trace.exists())
                 self.assert_clean()
-                self.trace.unlink()
+
+
+class PersistentCopyCapacity(unittest.TestCase):
+    def test_shared_filesystem_counts_route_site_and_backup_and_leaves_existing_files(self):
+        spec = util.spec_from_file_location('install_capacity', SOURCE.with_name('check-v3-install-inodes.py'))
+        capacity = util.module_from_spec(spec)
+        spec.loader.exec_module(capacity)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / 'build'
+            (source/'assets').mkdir(parents=True)
+            (source/'assets'/'a').write_text('kept')
+            os.link(source/'assets'/'a', source/'assets'/'b')
+            (source/'link').symlink_to(root, target_is_directory=True)
+            self.assertEqual(capacity.tree_entries(source), 5)
+            pairs = [(root, source), (root, source), (root/'pending'/'backup', source)]
+            for slots in [1515, 1514]:
+                with patch.object(capacity.os, 'statvfs', return_value=SimpleNamespace(f_favail=slots)):
+                    if slots == 1515:
+                        capacity.check_copies(pairs)
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'copy_entries=15 required_inodes=1515'):
+                            capacity.check_copies(pairs)
+            self.assertFalse((root/'pending').exists())
+            self.assertEqual((source/'assets'/'a').read_text(), 'kept')
+
 
 
 class WorkerGasInstallation(unittest.TestCase):
@@ -417,10 +458,52 @@ if [[ $2 == --check ]]; then exit "$GAS_STATUS"; fi""")
         script.write_text("#!/bin/bash\nset -eu\n" + code + "\n")
         script.chmod(0o755)
 
-    def invoke(self, status, *profile):
+    def invoke(self, status, *profile, cwd=None):
         self.env["GAS_STATUS"] = str(status)
         return subprocess.run(["bash", str(self.script), REVISION, *profile],
-                              cwd=SOURCE.parent.parent, env=self.env, capture_output=True, text=True)
+                              cwd=cwd or SOURCE.parent.parent, env=self.env, capture_output=True, text=True)
+
+    def test_portfolio_worker_copies_from_private_build_only_after_capacity_check(self):
+        private = self.root / "global-v3-unified-run.ABCDef12"
+        checkout = private / "release"
+        scripts = checkout / "scripts"
+        scripts.mkdir(parents=True)
+        helper = "check-v3-install-inodes.py"
+        (scripts / helper).write_bytes(SOURCE.with_name(helper).read_bytes())
+        for name in ["package.json", "package-lock.json"]:
+            (checkout / name).write_text("{}")
+        self.script.write_text(self.script.read_text().replace("^/opt/global-v3-unified-run",
+                                                               "^" + str(self.root / "global-v3-unified-run")))
+        release = self.root / "portfolio-worker" / REVISION
+        (release / ".release").unlink()
+        release.rmdir()
+        self.env["PRIVATE_CHECKOUT"] = str(checkout)
+        self.mock("git", 'case $1 in rev-parse) echo "$REVISION";; archive) tar cf - scripts package*.json;; esac')
+        self.mock("stat", 'if [[ $2 == %u ]]; then echo 0; elif [[ $2 == %d && $3 == "$PRIVATE_CHECKOUT" ]]; then echo 789; else exec /usr/bin/stat "$@"; fi')
+        self.mock("npm", '''[[ $PWD == "${PRIVATE_CHECKOUT%/*}"/worker-code.* ]]
+mkdir -p node_modules/pkg
+printf complete > node_modules/pkg/index.js''')
+        self.mock("python3", '''if [[ $1 == scripts/check-v3-install-inodes.py && -e "$TRACE.full" ]]; then
+  echo UNIFIED_INSUFFICIENT_CAPACITY >&2; exit 1
+fi
+exec /usr/bin/python3 "$@"''')
+        full = self.root / "calls.full"
+        full.touch()
+        denied = self.invoke(1, "--portfolio", cwd=checkout)
+        self.assertIn("UNIFIED_INSUFFICIENT_CAPACITY", denied.stderr)
+        self.assertFalse(release.exists())
+        self.assertFalse((self.root / "calls").exists())
+        self.assertEqual(list(private.iterdir()), [checkout])
+        self.assertFalse(any(path.is_dir() for path in release.parent.glob(".install.*")))
+        full.unlink()
+        # Stop at the next (worker preflight) step and inspect the deployed payload.
+        promoted = self.invoke(1, "--portfolio", cwd=checkout)
+        self.assertEqual(promoted.returncode, 1, promoted.stderr)
+        self.assertIn("--check", (self.root / "calls").read_text())
+        self.assertEqual((release / ".release").read_text().strip(), REVISION)
+        self.assertEqual((release / "node_modules/pkg/index.js").read_text(), "complete")
+        self.assertEqual(list(private.iterdir()), [checkout])
+        self.assertFalse(any(path.is_dir() for path in release.parent.glob(".install.*")))
 
     def test_new_portfolio_worker_finishes_its_initial_start_before_enabling_the_timer(self):
         self.mock("install", 'if [[ "$*" == *" -o global-v3-portfolio "* ]]; then exec /usr/bin/install -d -m 0755 "${@: -1}"; fi\nexec /usr/bin/install "$@"')

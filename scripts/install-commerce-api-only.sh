@@ -152,7 +152,13 @@ if [[ "$commerce_before" == "$commerce_target" && "$community_before" == "$commu
  python3 scripts/v3-history-install.py probe "$commerce_stage/profiles.json" local
  echo "COMMERCE_API_ALREADY_INSTALLED=$GLOBAL_COMMERCE_EXPECTED_SHA"; exit 0
 fi
+# An already-installed API returned above. Only an upgrade copies the active release.
+if [[ ${GLOBAL_V3_HISTORY_REQUIRED:-optional} == portfolio ]]; then
+ python3 scripts/check-v3-install-inodes.py "$commerce_releases" "$commerce_previous"
+fi
 commerce_release=$(mktemp -d "$commerce_releases/commerce.XXXXXX")
+# Until the switch, only this invocation owns the incomplete release.
+trap 'rm -rf -- "$commerce_stage" "$commerce_release"' EXIT
 cp -a -- "$commerce_previous/." "$commerce_release/"
 chmod 755 "$commerce_release"
 install -m 644 server/trades-api.mjs "$commerce_release/server/trades-api.mjs"
@@ -191,7 +197,11 @@ rollback(){
 cleanup(){
  local result=$?
  trap - EXIT
- if [[ "$result" -ne 0 ]]; then rollback || result=1; fi
+ if [[ "$result" -ne 0 ]]; then
+  if rollback && [[ $(readlink -f "$commerce_current") == "$commerce_previous" ]]; then
+   rm -rf -- "$commerce_release"
+  else result=1; fi
+ fi
  rm -f -- "$commerce_link"
  rm -rf -- "$commerce_stage"
  exit "$result"

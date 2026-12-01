@@ -174,7 +174,7 @@ install_and_apply() {
 }
 
 install_with_available_storage() (
-  local work=$1 inodes stage image='' tool
+  local work=$1 inodes stage image='' tool before_image=10000 after_image=10000
   inodes=$(free_inodes "$work")
   [[ $inodes =~ ^[0-9]+$ ]] || fail UNIFIED_FILESYSTEM_USAGE_UNAVAILABLE
   if (( inodes >= build_inodes )); then
@@ -182,8 +182,13 @@ install_with_available_storage() (
     return
   fi
 
-  # Reserve 3 GiB for a private filesystem and leave space for the persistent worker and site.
-  check_capacity "$work" 10000 4194304
+  # The primary portfolio installers measure their worker, API and site copies at
+  # their destinations. The host only needs two entries to set up this private mount.
+  if [[ $3 == portfolio-test && ( ${5:-} == --primary || ${5:-} == --primary-with-commerce ) ]]; then
+    before_image=2002
+    after_image=2000
+  fi
+  check_capacity "$work" "$before_image" 4194304
   for tool in fallocate mkfs.ext4 unshare mount; do
     command -v "$tool" >/dev/null || fail "UNIFIED_REQUIRED_COMMAND_MISSING_$tool"
   done
@@ -192,7 +197,7 @@ install_with_available_storage() (
   image=$(mktemp -- "$work/build.XXXXXXXX")
   fallocate -l 3G -- "$image"
   mkfs.ext4 -q -F -m 0 -N 131072 -E nodiscard "$image"
-  check_capacity "$work" 10000 1048576
+  check_capacity "$work" "$after_image" 1048576
   echo UNIFIED_USING_PRIVATE_INODE_WORKSPACE
 
   # The parent holds the deployment lock. Only the child sees the mount; nginx

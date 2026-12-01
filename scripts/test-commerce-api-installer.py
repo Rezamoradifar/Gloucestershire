@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as temporary:
                  'etc/globaldroptrade', 'opt/globaldroptrade-api/releases/old/server',
                  'opt/globaldroptrade-api/releases/old/node_modules', 'var/lib/globaldroptrade']:
         (root / name).mkdir(parents=True, exist_ok=True)
-    for name in ['scripts/install-commerce-api-only.sh', 'scripts/v3-history-install.py',
+    for name in ['scripts/install-commerce-api-only.sh', 'scripts/v3-history-install.py', 'scripts/check-v3-install-inodes.py',
                  'scripts/v3-unified-release-pins.mjs', 'scripts/verify-v3-unified-release.mjs', 'scripts/verify-v3-unified-deployment.mjs',
                  'server/portfolio-notifications.mjs', 'server/portfolio-telegram.mjs', 'server/portfolio-status.mjs', 'server/portfolio-payout.mjs', 'scripts/configure-portfolio-telegram.py', 'test/portfolio-telegram.test.mjs',
                  'server/v3-member-history.mjs', 'server/trades-api.mjs', 'server/community.mjs', 'test/v3-portfolio-support.test.mjs',
@@ -72,7 +72,8 @@ if [[ "$1" == hash-object ]]; then
  if [[ "$first" =~ ^test-blob:([a-f0-9]{{40}})$ ]]; then echo "${{BASH_REMATCH[1]}}"; exit 0; fi
 fi
 exec "{real_git}" "$@"''',
-        'node': f'if [[ "$1" == --test || ( "$1" == --env-file=* && $# -gt 3 ) ]]; then exit 0; else exec "{real_node}" "$@"; fi',
+        'node': f'''if [[ "$1" == --env-file=* && "$4" == */server/trades-api.mjs && -e "{root}/bad-staged-import" ]]; then exit 1; fi
+if [[ "$1" == --test || ( "$1" == --env-file=* && $# -gt 3 ) ]]; then exit 0; else exec "{real_node}" "$@"; fi''',
         'systemctl': f'if [[ "$1" == restart ]]; then echo restart >> "{root}/restarts"; fi; exit 0',
         'curl': f'''target=''
 url=''
@@ -140,8 +141,15 @@ esac''',
     check = run('--check')
     assert check.returncode == 0, check.stderr
     assert current.resolve() == previous and not (root / 'restarts').exists()
+    env['GLOBAL_V3_HISTORY_REQUIRED'] = 'portfolio'
+    (root/'bad-staged-import').touch()
+    incomplete = run('--install')
+    assert incomplete.returncode and current.resolve() == previous, incomplete.stdout + incomplete.stderr
+    assert set(previous.parent.iterdir()) == {previous} and not (root/'restarts').exists()
+    (root/'bad-staged-import').unlink()
     installed = run('--install')
     assert installed.returncode == 0, installed.stdout + installed.stderr
+    del env['GLOBAL_V3_HISTORY_REQUIRED']
     assert current.resolve() != previous
     assert (current / 'server/commerce-ebay.mjs').is_file()
     assert (current / 'server/trading-activity.mjs').is_file()
@@ -251,10 +259,12 @@ esac''',
     current.unlink()
     current.symlink_to(previous)
     (root / 'restarts').unlink()
+    releases_before_failure = set(previous.parent.iterdir())
     (root / 'fail').touch()
     failed = run('--install')
     assert failed.returncode != 0 and current.resolve() == previous
     assert 'COMMERCE_PREVIOUS_API_RESTORED' in failed.stdout
+    assert set(previous.parent.iterdir()) == releases_before_failure
     assert envfile.read_bytes() == original_env and unit.read_bytes() == original_unit
     assert (root / 'restarts').read_text().count('restart') == 2
     (root / 'fail').unlink()
@@ -279,6 +289,7 @@ esac''',
         failed_page = run('--install')
         assert failed_page.returncode != 0 and current.resolve() == previous
         assert message in failed_page.stderr and not dropin.exists(), (marker, failed_page.stderr, failed_page.stdout)
+        assert set(previous.parent.iterdir()) == releases_before_failure
         (root/marker).unlink()
     v7.chmod(0o644)
     unsafe_history=run('--check')
