@@ -3,7 +3,7 @@ html:root[data-global-edition="editorial"][data-theme] {
  --ed-bg:#0d1915;--ed-card:#14261e;--ed-surface:#1a3025;--ed-paper:#e9eee5;--ed-ink:#edf3e9;--ed-muted:#b7c8bb;--ed-line:#365246;
  --ed-blue:#d4f5a1;--ed-accent:#d1edac;--ed-on-blue:#13251b;--ed-on-accent:#13251b;--ed-tint:#263f30;
 }
-html:root[data-global-edition="editorial"][data-theme="light"] {
+html:root[data-global-edition="editorial"][data-theme][data-theme="light"] {
  --ed-bg:#f5f4ed;--ed-card:#fff;--ed-surface:#eaf0e6;--ed-paper:#fff;--ed-ink:#172a20;--ed-muted:#52665a;--ed-line:#c8d6c9;
  --ed-blue:#244d37;--ed-accent:#295e3c;--ed-on-blue:#fff;--ed-on-accent:#fff;--ed-tint:#dfebdc;
 }

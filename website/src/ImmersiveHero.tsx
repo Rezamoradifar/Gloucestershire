@@ -1,7 +1,6 @@
 import {useState} from 'react';
 import {ArrowRight,ArrowUpRight,ArrowDown,ScanLine,Layers3,ShieldCheck,Sparkles,PackageSearch,Truck,Search,Headphones,ShoppingBag,LampDesk} from 'lucide-react';
 import DepthMotion from './DepthMotion';
-import './ai-commerce-edition.css';
 
 const products=[
  {id:'audio',category:'Technology',name:'Wireless audio',Icon:Headphones,description:'Review features, demand signals and competing listings.',query:'wireless headphones'},
@@ -75,7 +74,7 @@ export default function ImmersiveHero(){
  </section>
  <section className="gdt-wrap ac-products" id="product-intelligence" aria-labelledby="ac-product-title">
   <div className="ac-section-head"><div><div className="ac-overline">PRODUCT INTELLIGENCE / INTERACTIVE EXAMPLE</div><h2 id="ac-product-title">Discover the next product.</h2><p>Choose an illustrated example to explore the research steps. These are not live listings or AI recommendations.</p></div><a href="#marketplace" className="ac-text-link">Browse marketplace <ArrowUpRight size={16}/></a></div>
-  <div className="ac-filters" role="group" aria-label="Example product categories">{['All','Technology','Lifestyle','Home'].map(c=><button key={c} type="button" aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>)}</div>
+  <div className="ac-filters" role="group" aria-label="Example product categories">{['All','Technology','Lifestyle','Home'].map(c=><button key={c} type="button" aria-pressed={category===c} onClick={()=>{setCategory(c);if(c!=='All'&&product.category!==c){const next=products.find(p=>p.category===c);if(next){setSelected(next.id);setPhase(0);}}}}>{c}</button>)}</div>
   <div className="ac-product-grid">{products.filter(p=>category==='All'||p.category===category).map(p=><button key={p.id} data-depth type="button" aria-pressed={selected===p.id} onClick={()=>{setSelected(p.id);setPhase(0);}} className="ac-product"><div className={'ac-product-photo ac-photo-'+p.id}><span>{p.category}</span><ProductArt id={p.id}/></div><div className="ac-product-info"><p>{p.name}</p><small>{p.description}</small><span>Explore workflow <ArrowUpRight size={15}/></span></div></button>)}</div>
   <div className="ac-workflow" aria-labelledby="ac-workflow-title"><div className="ac-workflow-head"><div><div className="ac-kicker"><Sparkles size={15}/> COMMERCE WORKFLOW / DEMONSTRATION</div><h2 id="ac-workflow-title">Your research workspace.</h2><p>Selected example: <strong>{product.name}</strong></p></div><a className="ac-secondary" href={'https://www.ebay.com/sch/i.html?_nkw='+encodeURIComponent(product.query)} target="_blank" rel="noopener noreferrer">Compare public offers <ArrowUpRight size={15}/></a></div>
   <div className="ac-step-grid" role="group" aria-label="Workflow steps">{phases.map(({title,Icon},i)=><button type="button" aria-pressed={phase===i} key={title} onClick={()=>setPhase(i)}><Icon size={22}/><span>0{i+1} / {title}</span></button>)}</div>
