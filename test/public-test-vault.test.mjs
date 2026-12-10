@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import fs from 'node:fs';
+import ganache from 'ganache';
+import {BrowserProvider,Contract,ContractFactory,keccak256,parseEther} from 'ethers';
+import {compilePublicTestVault} from '../scripts/compile-public-test-vault.mjs';
+const a=compilePublicTestVault();
+const units=n=>parseEther(String(n));
+const mined=async sent=>{const receipt=await (await sent).wait();assert.equal(receipt.status,1);return receipt;};
+function local(chainId=97){return ganache.provider({logging:{quiet:true},chain:{chainId,hardfork:'shanghai'},wallet:{totalAccounts:4}});}
+async function fixture(t,chainId=97,exactToken=true){
+ const chain=local(chainId),provider=new BrowserProvider(chain,undefined,{cacheTimeout:-1});provider.pollingInterval=20;
+ t.after(async()=>{provider.destroy();await chain.disconnect();});
+ const [deployer,alice,bob]=await provider.listAccounts();
+ const m=JSON.parse(fs.readFileSync('artifacts/MockToken.json'));
+ const mock=await new ContractFactory(m.abi,'0x'+m.evm.bytecode.object.replace(/^0x/,''),deployer).deploy(18);
+ await mock.waitForDeployment();
+ const code=await provider.getCode(mock.target);
+ assert.equal(keccak256(code),a.tokenRuntimeHash);
+ await chain.request({method:'evm_setAccountCode',params:[a.token,exactToken?code:'0x60006000fd']});
+ const token=new Contract(a.token,m.abi,deployer);
+ const factory=new ContractFactory(a.abi,a.bytecode,deployer);
+ return {chain,provider,token,factory,deployer,alice,bob};
+}
+test('independent test vault preserves principal and enforces registration and ownership',async t=>{
+ const {provider,token,factory,alice,bob}=await fixture(t);
+ const vault=await factory.deploy();await vault.waitForDeployment();
+ assert.equal(keccak256(await provider.getCode(vault.target)),a.runtimeHash);
+ assert.equal(await vault.TEST_CHAIN(),97n);assert.equal(await vault.TEST_TOKEN(),a.token);
+ assert.equal(await vault.memberCount(),0n);
+ for(const member of [alice,bob])await mined(token.mint(member.address,units('10000')));
+ await assert.rejects(vault.connect(alice).deposit.staticCall(0));
+ await assert.rejects(vault.connect(alice).deposit.staticCall(units(1)));
+ await mined(token.connect(alice).approve(vault.target,units(1000)));
+ await mined(vault.connect(alice).deposit(units(1000)));
+ assert.equal(await vault.registered(alice.address),true);assert.equal(await vault.memberCount(),1n);
+ assert.equal(await vault.principal(alice.address),units(1000));
+ assert.equal(await token.allowance(alice.address,vault.target),0n);
+ await mined(token.connect(bob).approve(vault.target,units(2000)));
+ await mined(vault.connect(bob).deposit(units(2000)));
+ assert.equal(await vault.memberCount(),2n);
+ assert.deepEqual([...(await vault.reserveStatus())],[units(3000),units(3000),true]);
+ await assert.rejects(vault.connect(bob).withdraw.staticCall(units(2001)));
+ await assert.rejects(vault.connect(alice).withdraw.staticCall(0));
+ await assert.rejects(vault.connect(alice).deposit.staticCall(units(10000)));
+ await mined(vault.connect(alice).withdraw(units(600)));
+ assert.equal(await token.balanceOf(alice.address),units(9600));
+ assert.equal(await vault.principal(alice.address),units(400));
+ assert.deepEqual([...(await vault.reserveStatus())],[units(2400),units(2400),true]);
+ await mined(vault.connect(alice).withdraw(units(400)));
+ await assert.rejects(vault.connect(alice).withdraw.staticCall(1));
+ await mined(vault.connect(bob).withdraw(units(2000)));
+ assert.deepEqual([...(await vault.reserveStatus())],[0n,0n,true]);
+ assert.equal(await token.balanceOf(alice.address),units(10000));assert.equal(await token.balanceOf(bob.address),units(10000));
+ assert.equal(await vault.memberCount(),2n);
+ const forbidden=['owner','setOwner','setManager','sweep','rescue','grantRole','mint','accrueDaily','approveWithdrawal','payWithdrawal','reinvest','claimRewards'];
+ for(const n of forbidden)assert.equal(vault.interface.hasFunction(n),false);
+});
+test('deployment rejected on chain 56',async t=>{
+ const {factory}=await fixture(t,56);
+ await assert.rejects(factory.deploy());
+});
+test('wrong token code rejected, including a change after deployment',async t=>{
+ const {chain,factory}=await fixture(t,97,false);await assert.rejects(factory.deploy());
+ const {chain:good,factory:correct,alice,token}=await fixture(t,97,true);
+ const v=await correct.deploy();await v.waitForDeployment();
+ await mined(token.mint(alice.address,units(10)));await mined(token.connect(alice).approve(v.target,units(10)));await mined(v.connect(alice).deposit(units(10)));
+ await good.request({method:'evm_setAccountCode',params:[a.token,'0x60006000fd']});
+ await assert.rejects(v.connect(alice).withdraw.staticCall(units(10)));
+});
