@@ -14,6 +14,7 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
  view:V3Snapshot;busy:boolean;unifiedEnabled?:boolean;onStatus?:()=>void|Promise<number|undefined>;checking?:boolean;onCheckIn:()=>void;onPositions:()=>void;sponsorIssue?:string;onSupport?:()=>void;
  registrationForm?:ReactNode;onDeposit?:()=>void;transactionMessages?:ReactNode;panelClient?:PanelActivityClient|null;onPanelActivation?:PanelActivation;panelBusy?:boolean;
 }){
+ const previewOnly=view.serverPolicy&&import.meta.env.VITE_V10_PREVIEW_ACTIVITY==='true';
  const now=useV3ChainClock(view);
  const [checkedBlock,setCheckedBlock]=useState<number|null>(null);
  const [statusRequest,setStatusRequest]=useState(0);
@@ -125,9 +126,9 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
      <p>{activationStatus}</p>
      <small>The server handles activation and renewal. No wallet signature or fee is required.</small>
     </div>}
-    <V3PanelActivity view={view} client={panelClient} activate={onPanelActivation} busy={panelBusy} refreshId={statusRequest}
+    {previewOnly?<div className="gdp-clock"><h3>Financial activity disabled</h3><p>Preview access does not activate the earnings keeper or record profit.</p></div>:<V3PanelActivity view={view} client={panelClient} activate={onPanelActivation} busy={panelBusy} refreshId={statusRequest}
      serverStatus={serverPolicy} onServerStatus={recordServerStatus}
-     estimate={positions.length||!view.capital?cycle.estimatedDaily+cycle.estimatedCompound:null} hourly={hourly} partial={partial} earningsEligible={active}/>
+     estimate={positions.length||!view.capital?cycle.estimatedDaily+cycle.estimatedCompound:null} hourly={hourly} partial={partial} earningsEligible={active}/>}
    </div>
    <div className="gdp-timing-actions"><span role="status">{checking?'Reading account status…':
     checkedBlock===view.block?'Status checked at block '+view.block.toLocaleString('en-US')+'. No gas used.':
@@ -146,8 +147,8 @@ export default function V3CycleCard({view,busy,onCheckIn,onPositions,unifiedEnab
      {onSupport&&<button type="button" onClick={onSupport}>Contact support about renewal</button>}</div>}
    </details>}
    {transactionMessages}
-   <details><summary>Cycle estimate and positions</summary>{forecast}
-    <button type="button" onClick={onPositions}>View investment account <ArrowRight size={15}/></button></details>
+   {!previewOnly&&<details><summary>Cycle estimate and positions</summary>{forecast}
+    <button type="button" onClick={onPositions}>View investment account <ArrowRight size={15}/></button></details>}
   </section>;
  }
  return <section className="gv3-cycle" aria-label={hourly?'One-hour test position cycle':'Twenty-four hour position cycle'}>

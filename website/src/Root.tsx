@@ -30,7 +30,7 @@ export default function Root(){
   return()=>window.removeEventListener('hashchange',change);
  },[]);
  useEffect(()=>{
-  document.title=route==='v3'?'Global Drop Trade | V3 BNB Testnet':
+  document.title=route==='v3'?(import.meta.env.VITE_V10_PREVIEW_ACTIVITY==='true'?'Global Drop Trade | V10 BNB Testnet':'Global Drop Trade | V3 BNB Testnet'):
    route==='v2'?'Global Drop Trade | V2 Testnet Dashboard':
    'Global Drop Trade | AI-Powered Global Commerce';
   if(route==='landing'&&location.hash.length>1)

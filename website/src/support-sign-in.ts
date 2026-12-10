@@ -4,7 +4,7 @@ import {readWalletSelection} from './wallet-read';
 
 type AuthRequest = <T>(route:string, method:string, body:unknown)=>Promise<T>;
 
-type WalletPurpose='support'|'activity'|'server-activity';
+type WalletPurpose='support'|'activity'|'server-activity'|'preview-activity';
 
 export async function signWorkspaceMessage<T>(purpose:WalletPurpose,who:string,contract:string,chainId:number,valid:()=>boolean,request:AuthRequest):Promise<T>{
  const activity=purpose!=='support';
@@ -25,14 +25,14 @@ export async function signWorkspaceMessage<T>(purpose:WalletPurpose,who:string,c
  if(origin==='https://globaldroptrade.com')allowed.push('https://www.globaldroptrade.com');
  const lines=challenge.message?.split('\n');
  if(!/^[a-f0-9]{48}$/.test(challenge.nonce)||lines?.length!==8||
-  lines[0]!==(activity?'GlobalDropTrade 24-hour account activity':'GlobalDropTrade support sign-in')||!lines[1]?.startsWith('Origin: ')||
+  lines[0]!==(purpose==='preview-activity'?'GlobalDropTrade 24-hour preview access':activity?'GlobalDropTrade 24-hour account activity':'GlobalDropTrade support sign-in')||!lines[1]?.startsWith('Origin: ')||
   !allowed.includes(lines[1].slice(8))||lines[2]!=='Chain: '+chainId||
   lines[3]?.toLowerCase()!=='Contract: '.concat(contract).toLowerCase()||
   lines[4]?.toLowerCase()!=='Wallet: '.concat(who).toLowerCase()||
   lines[5]!=='Nonce: '+challenge.nonce||!lines[6]?.startsWith('Expires: ')||
   !Number.isFinite(Date.parse(lines[6].slice(9)))||Date.parse(lines[6].slice(9))<=Date.now()||
   (activity&&Date.parse(lines[6].slice(9))>Date.now()+360000)||
-  lines[7]!==(activity?purpose==='server-activity'?
+  lines[7]!==(purpose==='preview-activity'?'Activate my V10 testnet preview access for 24 hours. No earnings, network fee, transaction or token approval.':activity?purpose==='server-activity'?
    'Activate my test earnings activity for 24 hours. No network fee, transaction or token approval.':
    'Activate my account panel for 24 hours. No network fee, transaction or token approval.':
    'This signature authenticates support access only. It does not authorize a transaction.'))

@@ -24,6 +24,7 @@ import {V3_HOURLY_TEST,unifiedWalletEnabled} from './v3-site-config';
 import {isUnifiedWithdrawal,sendUnifiedWithdrawal,type UnifiedWithdrawal} from './v3-unified-settlement';
 import V3ClaimsReadout from './V3ClaimsReadout';
 import V3CycleCard from './V3CycleCard';
+import V10PreviewActivity from './V10PreviewActivity';
 import V3UnifiedActivity from './V3UnifiedActivity';
 import V3SeparateTestAccounts from './V3SeparateTestAccounts';
 import {sendV3UnifiedCheckIn} from './v3-unified-checkin';
@@ -142,11 +143,12 @@ export default function V3Dashboard(){
  const [smallScreen,setSmallScreen]=useState(()=>typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(max-width: 960px)').matches);
  const config=v3ReleaseConfig;
  const panelLayout=config?.unified?.serverPolicy===true;
+ const v10Preview=panelLayout&&import.meta.env.VITE_V10_PREVIEW_ACTIVITY==='true';
  const [adminSection,setAdminSection]=useState<AdminSection>('settlements');
  const support=useMemo(()=>config?.unified?.portfolio?portfolioSupport(config.address,wallet,{token:''}):null,
   [config,wallet,walletSession.version]);
- const panelClient=useMemo(()=>support&&config&&(!config.unified?.serverActivation||config.unified.serverPolicy)&&wallet&&chain===97?portfolioActivity(config.address,wallet,support.request,config.unified?.serverPolicy):null,
-  [support,config,wallet,chain]);
+ const panelClient=useMemo(()=>!v10Preview&&support&&config&&(!config.unified?.serverActivation||config.unified.serverPolicy)&&wallet&&chain===97?portfolioActivity(config.address,wallet,support.request,config.unified?.serverPolicy):null,
+  [support,config,wallet,chain,v10Preview]);
  const [selectedItem,setSelectedItem]=useState<{id:string;scope:string}|null>(null);
  const selectionScope=[walletSession.version,config?.address].join('/');
  const selection=selectedItem?.scope===selectionScope?selectedItem.id:undefined;
@@ -768,6 +770,7 @@ export default function V3Dashboard(){
      <button type="button" aria-label="Refresh account" onClick={()=>void refresh()} disabled={loading||busy}>
       <RefreshCw size={17} aria-hidden="true"/> <span>Refresh</span>
      </button>}</div>
+    {v10Preview&&config&&tab==='overview'&&<V10PreviewActivity key={selectionScope+':'+wallet} vault={config.address} wallet={wallet} chain={chain} onConnect={openWalletPicker}/>}
     {marketTab&&<V3TradingDesk/>}
     {!config&&!marketTab&&<section className="gv2-panel gv3-not-ready" role="status"><ShieldAlert size={26}/>
      <h2>V3 integration is prepared, but activation is locked</h2>
