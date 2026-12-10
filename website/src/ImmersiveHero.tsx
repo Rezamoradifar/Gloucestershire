@@ -1,5 +1,6 @@
 import {ArrowDown,ArrowRight,ArrowUpRight,Layers3,ScanLine,ShieldCheck,Sparkles} from 'lucide-react';
 import DepthMotion from './DepthMotion';
+import EditorialArtwork from './EditorialArtwork';
 
 const pillars=[
  {number:'01',name:'RESEARCH',Icon:ScanLine,title:'Intelligence',accent:'across borders.',description:'Explore the intended AI-assisted market research workflow, from demand signals to human validation.',href:'#our-ai',link:'Explore the workflow'},
@@ -28,14 +29,14 @@ export default function ImmersiveHero(){
      <DepthMotion/>
      <div className="v3-hero-disclaimer"><span>CONCEPT VISUALS</span><i/> Commerce integrations are illustrative; real contract records are available after wallet connection.</div>
     </div>
-    <div className="v3-hero-art" aria-label="Conceptual three-dimensional Earth and global market intelligence">
+    <div className="v3-hero-art" aria-label="Editorial illustration of global commerce, logistics and market intelligence">
      <div className="v3-hero-art-grid" aria-hidden="true"/>
      <div className="v3-world-ring v3-ring-outer" aria-hidden="true"/>
      <div className="v3-world-ring v3-ring-inner" aria-hidden="true"/>
      <div className="v3-world-halo" aria-hidden="true"/>
      <figure className="v3-world-figure">
-      <img src="/assets/intelligence-earth-1280.webp" alt="Conceptual illuminated Earth with global market connections" fetchPriority="high" width="1280" height="1280"/>
-      <figcaption>GLOBAL COMMERCE / VISUAL CONCEPT</figcaption>
+      <EditorialArtwork/>
+      <figcaption>GLOBAL COMMERCE / EDITORIAL ILLUSTRATION</figcaption>
      </figure>
      <div className="v3-world-orbit-dot v3-dot-one" aria-hidden="true"/>
      <div className="v3-world-orbit-dot v3-dot-two" aria-hidden="true"/>
