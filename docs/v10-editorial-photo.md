@@ -1,2 +1,2 @@
-# V10 editorial photo edition
-Restores the original compact black and electric-blue editorial appearance. Reuses existing concept photographs in the hero and destination cards, retains the product research examples and all V10 preview access controls. No financial or API changes. No new business scale claims or live product data.
+# V10 editorial blue photo edition
+Restores the original black/white/electric-blue editorial interface. Uses existing concept photos, preserves product research and all V10 preview access controls. Removes inherited green/teal UI paint, retains semantic warnings and real retailer photo colors. New theme preference defaults to dark. No API, ledger, financial or contract changes. No fabricated metrics or new operating claims.

@@ -22,6 +22,8 @@ describe('Global immersive V3 landing hero',()=>{
   expect(html).toContain('v3-world-ring');
   expect(html).toContain('SCROLL TO EXPLORE');
   expect(html).toContain('editorial-hero-photo');
+  expect(html).toContain('commerce-story.webp');
+  expect(html).toContain('opportunity-projector-640.webp');
   expect(html).toContain('model-dropshipping-640.webp');
   expect(html).toContain('model-ai-640.webp');
   expect(html).toContain('Your research workspace.');

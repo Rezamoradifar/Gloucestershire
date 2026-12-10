@@ -37,8 +37,8 @@ export default function ImmersiveHero(){
      <div className="v3-world-ring v3-ring-inner" aria-hidden="true"/>
      <div className="v3-world-halo" aria-hidden="true"/>
      <figure className="v3-world-figure">
-      <EditorialArtwork/>
-      <div className="editorial-hero-photo"><MediaImage name="model-dropshipping" alt="Concept photography of a modern logistics warehouse and fulfillment packaging" sizes="(max-width: 700px) 90vw, 550px"/><span>GLOBAL COMMERCE / CONCEPT PHOTOGRAPHY</span></div>
+      <div className="editorial-hero-photo"><img src="/assets/commerce-story.webp" alt="Concept aerial photograph of a cargo ship carrying containers" width={1536} height={1024} fetchPriority="high" decoding="async"/><span>01 / GLOBAL COMMERCE · CONCEPT PHOTOGRAPHY</span></div>
+      <div className="editorial-hero-secondary"><div className="editorial-mini-photo"><MediaImage name="model-dropshipping" alt="Concept photography of logistics and fulfillment packaging" sizes="(max-width: 700px) 45vw, 270px"/></div><div className="editorial-mini-art"><EditorialArtwork/></div></div>
       <figcaption>GLOBAL COMMERCE / EDITORIAL ILLUSTRATION</figcaption>
      </figure>
      <div className="v3-world-orbit-dot v3-dot-one" aria-hidden="true"/>
