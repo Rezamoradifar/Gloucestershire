@@ -6,7 +6,7 @@ import {flushSync} from 'react-dom';
 import {ZeroAddress,getAddress,formatUnits} from 'ethers';
 import {ArrowUpRight,Bell,Inbox,LifeBuoy,CheckCircle2,ChevronRight,Clock3,Coins,ExternalLink,Globe2,History,Home,
  Layers,Menu,RefreshCw,Settings2,ShieldAlert,ShieldCheck,ShoppingBag,UserRound,Users,Wallet,X} from 'lucide-react';
-import {wallets,getWalletProvider,walletConnectionError,switchWalletNetwork,type WalletKind} from './wallet';
+import {wallets,getWalletProvider,walletConnectionError,switchWalletNetwork,walletConnectReady,type WalletKind} from './wallet';
 import {readWalletSelection} from './wallet-read';
 import {V3_EXPLORER,readV3Snapshot,v3ReleaseConfig,type V3Snapshot,type V3Withdrawal} from './v3-chain';
 import V3SettlementQueue,{V3SettlementBreakdown} from './V3SettlementQueue';
@@ -789,7 +789,7 @@ export default function V3Dashboard(){
     {!wallet&&tab!=='overview'&&!communityTab&&<section className="gv2-panel gv3-connect"><Wallet size={31}/><h2>Connect your BNB Testnet wallet</h2>
      <p>No balance is shown before the V3 code hash and selected wallet are independently verified.</p>
      <div className="gv2-buttons"><button className="gv2-primary" disabled={connecting} onClick={()=>void connect('injected')}>Browser wallet</button>
-      <button disabled={connecting} onClick={()=>void connect('walletconnect')}>WalletConnect QR</button></div></section>}
+      <button disabled={connecting||!walletConnectReady} onClick={()=>void connect('walletconnect')}>WalletConnect QR</button></div></section>}
     {wallet&&chain!==97&&(!independentTab||tab==='tickets'||alertsTab||staffTab)&&<section className="gv2-panel"><h3>Switch to BNB Testnet (97)</h3>
      <p>Do not use BNB Mainnet or transfer real Tether to this prototype.</p>
      <button className="gv2-primary" onClick={()=>void switchWalletNetwork().catch(e=>setError(String(e)))}>Switch network</button></section>}

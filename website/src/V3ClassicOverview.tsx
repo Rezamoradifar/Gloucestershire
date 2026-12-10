@@ -1,3 +1,4 @@
+import {walletConnectReady} from './wallet';
 import {useState,type FormEvent,type ReactNode} from 'react';
 import {V3_HOURLY_TEST} from './v3-site-config';
 import {Activity,ArrowDownLeft,ArrowRight,ArrowUpRight,Coins,Layers,LockKeyhole,Wallet} from 'lucide-react';
@@ -92,7 +93,7 @@ export default function V3ClassicOverview(props:Props){
      <button type="submit" className="gv2-primary gv1-action" disabled={!usable} aria-describedby={readOnly?'gv1-read-only':undefined}>
       {mode==='deposit'?'Review test deposit':mode==='withdraw'?'Review withdrawal request':'Review reinvestment'} <ArrowRight size={16}/></button>
      {!view&&!connected&&<div className="gv1-connect-actions"><button type="button" disabled={connecting} onClick={onConnect}><Wallet size={15}/> Connect wallet</button>
-      <button type="button" disabled={connecting} onClick={onWalletConnect}>WalletConnect</button></div>}
+      <button type="button" disabled={connecting||!walletConnectReady} onClick={onWalletConnect}>WalletConnect</button></div>}
     </form>
    </section>
    <aside className="gv1-side-panels">

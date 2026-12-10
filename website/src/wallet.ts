@@ -29,7 +29,7 @@ export function selectInjectedWalletProvider(scope:InjectedWalletScope):WalletPr
  return [scope.safepalProvider,...providers.filter(provider=>provider?.isSafePal),scope.ethereum,...providers].find(provider=>typeof provider?.request==='function');
 }
 export const walletConnectProjectId=String(import.meta.env.VITE_WALLETCONNECT_PROJECT_ID||'').trim();
-export const walletConnectReady=/^[a-f0-9]{32}$/i.test(walletConnectProjectId);
+export const walletConnectReady=false; // Read-only recovery preview: upstream QR SDK security review pending.
 // Optional chains do not inherit the provider's required-method defaults.
 // Check-in and support both sign messages, so request that permission explicitly.
 export const walletConnectOptionalMethods=['personal_sign','eth_sendTransaction','eth_signTransaction','wallet_switchEthereumChain','wallet_addEthereumChain'] as const;
@@ -127,23 +127,8 @@ export class WalletConnection {
  }
 }
 
-let mobileProvider:Promise<MobileProvider>|undefined;
 async function loadMobileProvider():Promise<MobileProvider>{
- if(!walletConnectReady)throw Error('Mobile wallet connections are not available yet. Please use a browser wallet.');
- if(![56,97].includes(chainId))throw Error('Unsupported configured network.');
- if(!mobileProvider)mobileProvider=(async()=>{
-  const {EthereumProvider}=await import('@walletconnect/ethereum-provider');
-  return EthereumProvider.init({
-   projectId:walletConnectProjectId,
-   optionalChains:[chainId],
-   optionalMethods:[...walletConnectOptionalMethods],
-   showQrModal:true,
-   rpcMap:{[chainId]:chainId===97?'https://bsc-testnet-dataseed.bnbchain.org':'https://bsc-dataseed.bnbchain.org'},
-   metadata:{name:'Global Drop Trade',description:'Global Drop Trade wallet connection',url:window.location.origin,icons:[new URL('/favicon.svg',window.location.origin).href]},
-   qrModalOptions:{themeMode:'dark',themeVariables:{'--wcm-accent-color':'#c9ae70'}},
-  }) as Promise<MobileProvider>;
- })().catch(error=>{mobileProvider=undefined;throw error;});
- return mobileProvider;
+ throw Error('WalletConnect QR is temporarily unavailable in this read-only recovery preview. Open the site in your wallet browser.');
 }
 export const wallets=new WalletConnection(()=>typeof window==='undefined'?undefined:selectInjectedWalletProvider(window),loadMobileProvider);
 export const getWalletProvider=()=>wallets.getProvider();

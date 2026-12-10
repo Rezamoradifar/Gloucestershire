@@ -1,3 +1,7 @@
+# Read-only recovery preview
+
+The QR SDK is not shipped in this isolated preview branch because its dependency tree currently fails the security audit. The original implementation and its integration tests remain in the parent editorial branch. Browser wallet selection remains available. All V7/V10 financial writes must stay disabled. Do not treat this branch as a production wallet integration.
+
 # Wallet connections
 
 The dashboard offers a browser-wallet option and a WalletConnect option for QR/mobile connections. Both use the same selected EIP-1193 provider for account reads, balances, network changes and transaction signing. A connection requests account access only. Existing contract checks and transaction review remain in place. Disconnect and account/network events clear account data and any pending review; a disconnected mobile wallet never silently falls back to an installed extension.

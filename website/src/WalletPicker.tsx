@@ -13,7 +13,7 @@ export default function WalletPicker({open,address,busy,onClose,onConnect,onDisc
   {address&&<p className="connected-wallet"><code>{address}</code></p>}
   <div className="wallet-options">
    <button disabled={busy} onClick={()=>onConnect('injected')}><Wallet/><span><strong>Browser wallet</strong><small>SafePal, MetaMask, Trust Wallet or another installed wallet</small></span></button>
-   <button disabled={busy||!walletConnectReady} onClick={()=>onConnect('walletconnect')}><QrCode/><span><strong>WalletConnect</strong><small>{walletConnectReady?'Scan a QR code or connect a mobile wallet':'Mobile & QR connections are not available yet'}</small></span></button>
+   <button disabled={busy||!walletConnectReady} onClick={()=>onConnect('walletconnect')}><QrCode/><span><strong>WalletConnect</strong><small>{walletConnectReady?'Scan a QR code or connect a mobile wallet':'Temporarily unavailable in this read-only security preview'}</small></span></button>
   </div>
   <p className="muted wallet-connection-note">Connecting shares your public account address. Payments require a separate confirmation in your wallet.</p>
   <details className="wallet-mobile-guide"><summary>Connecting from a phone?</summary><p><strong>On this phone:</strong> choose WalletConnect, open the wallet list, then select your wallet app. Approve the connection there and return to Global.</p><p><strong>On another device:</strong> scan the QR code from your wallet’s WalletConnect scanner. Browser wallet works when an extension or your wallet’s built-in browser is available.</p><p>Use {chainName}. If a request expires, reopen Connect wallet for a fresh code. Never enter a recovery phrase or private key on this site.</p></details>

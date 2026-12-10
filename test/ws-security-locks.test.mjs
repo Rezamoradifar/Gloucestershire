@@ -21,9 +21,9 @@ test('both lockfiles pin patched ws versions without changing ethers major', () 
     }
     if (!prefix) assert.equal(pkg.overrides.ws, fixed[8]);
     else {
-      for (const parent of ['ethers', 'viem', '@solana/rpc-subscriptions-channel-websocket'])
-        assert.equal(pkg.overrides[parent].ws, fixed[8]);
-      assert.equal(pkg.overrides['@walletconnect/jsonrpc-ws-connection'].ws, fixed[7]);
+      assert.equal(pkg.overrides.ethers.ws, fixed[8]);
+      assert.equal(pkg.dependencies['@walletconnect/ethereum-provider'], undefined);
+      assert.equal(Object.keys(lock.packages).some(name=>name.startsWith('node_modules/@reown/')||name.startsWith('node_modules/@walletconnect/')), false);
     }
   }
 });

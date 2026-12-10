@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Publish only the already-installed, explicitly labelled Global testnet preview.
-# No contract proof, API, Nginx configuration, SSL, wallet keys or ledger writes.
+# Read-only verified V7 and V10 views. Never install deployment proofs, enable wallet writes,
+# change API/Nginx/SSL, access signing keys or modify a ledger.
 set -Eeuo pipefail
 umask 077
 export TZ=UTC
@@ -56,10 +57,42 @@ run npm audit --prefix website --omit=dev
 echo EDITORIAL_FRONTEND_TESTS
 run npm test --prefix website -- --maxWorkers=2
 
+# The public identities were independently recovered; recheck both deployments
+# at a common confirmed block on two RPCs before embedding read-only parameters.
+verify_profile() {
+  local name=$1 vault=$2 tx=$3 version=$4
+  run node scripts/audit-v10-recovery-readonly.mjs "$vault" --tx "$tx" --limit 1 > "$WORK/$name.json"
+  python3 - "$WORK/$name.json" "$vault" "$tx" "$version" > "$WORK/$name.env" <<'PY'
+import json,re,sys
+r=json.load(open(sys.argv[1]))
+p=r.get('proofCandidate') or {}
+assert r['status']=='PUBLIC_TESTNET_RELEASE_VERIFIED_READ_ONLY'
+assert r['chainId']==97 and r['inventory']['version']==int(sys.argv[4])
+assert p['vault'].lower()==sys.argv[2].lower() and p['deploymentTx'].lower()==sys.argv[3].lower()
+assert r['transactionSent'] is False and r['proofInstalled'] is False
+for var,key,width in (
+ ('VITE_V3_CONTRACT_ADDRESS','vault',40),('VITE_V3_RUNTIME_HASH','vaultRuntimeHash',64),
+ ('VITE_V3_DEPLOYMENT_TX','deploymentTx',64),('VITE_V3_UNIFIED_BOOK','book',40),
+ ('VITE_V3_UNIFIED_BOOK_HASH','bookRuntimeHash',64),('VITE_V3_UNIFIED_NETWORK','network',40),
+ ('VITE_V3_UNIFIED_NETWORK_HASH','networkRuntimeHash',64)):
+    val=p[key]
+    assert re.fullmatch('0x[0-9a-fA-F]{'+str(width)+'}',val)
+    print(var+'='+val)
+PY
+  echo "EDITORIAL_VERIFIED_PROFILE=$name"
+}
+verify_profile portfolio 0x156a308187b1Aa5897b82d617E583AD4687c8c09 0x6f7f5b5525e065c51a02e3e06bce7eecfdd3a1ab417c63384ff09b342bc7e997 7
+verify_profile server-policy 0x1177E8725b8F233F5dAB6D60c0393dC49938eAF7 0x79d83b28fc505c65c4a38b891b7ecb70f289f8113fe95a64684700ecdb10216d 10
+
 build() {
-  run env VITE_V3_PRIMARY_DASHBOARD=verified-testnet \
-    VITE_V3_HOURLY_TEST=isolated-1h VITE_V3_LANDING_AT_ROOT="$1" \
-    VITE_V3_UNIFIED_MODE=server-policy-testnet VITE_V3_UNIFIED_WALLET_ACTIONS=disabled \
+  local landing=$1 profile=$2 primary=$3
+  local -a proof_env
+  mapfile -t proof_env < "$WORK/$profile.env"
+  [[ ${#proof_env[@]} == 7 ]] || fail EDITORIAL_PUBLIC_IDENTITY_INVALID
+  run env "${proof_env[@]}" VITE_CHAIN_ID=97 VITE_V3_PRIMARY_DASHBOARD=verified-testnet \
+    VITE_V3_HOURLY_TEST=isolated-1h VITE_V3_LANDING_AT_ROOT="$landing" \
+    VITE_V3_UNIFIED_MODE="$profile-testnet" VITE_V3_UNIFIED_PRIMARY="$primary" \
+    VITE_V3_UNIFIED_WALLET_ACTIONS=disabled VITE_WALLETCONNECT_PROJECT_ID= \
     VITE_V3_SOURCE_SHA="$REV" npm run build --prefix website
   [[ -s website/dist/index.html && -z $(find website/dist -type l -print -quit) ]] || fail EDITORIAL_BUILD_INVALID
   grep -Fq 'black-editorial-compact' website/dist/index.html || fail EDITORIAL_BUILD_EDITION_MISSING
@@ -79,10 +112,10 @@ copy_build() {
   chown -R nobody:nogroup website/dist
 }
 echo EDITORIAL_BUILD_LANDING
-build true
+build true portfolio portfolio-testnet
 copy_build "$STAGE"
 echo EDITORIAL_BUILD_V10
-build false
+build false server-policy ''
 copy_build "$STAGE/server-policy-test"
 python3 - "$STAGE" "$REV" <<'PY'
 from pathlib import Path
@@ -98,7 +131,7 @@ class Meta(HTMLParser):
             item = dict(attrs)
             if 'name' in item:
                 self.values[item['name']] = item.get('content')
-banner = '<div role="status" style="background:#080808;color:#83aaff;padding:10px;text-align:center;font:13px Arial;border-bottom:1px solid #1754e8">Editorial preview | BNB Testnet | Financial services not restored. No deposits.</div>'
+banner = '<div role="status" style="background:#080808;color:#83aaff;padding:10px;text-align:center;font:13px Arial;border-bottom:1px solid #1754e8">Editorial preview | BNB Testnet | Financial services not restored. No deposits. Read-only contract views. QR temporarily unavailable. <a style="color:#c3d7ff" href="/#dashboard">V7 accounts</a> | <a style="color:#c3d7ff" href="/server-policy-test/">V10 preview</a> | <a style="color:#c3d7ff" href="/">Home</a></div>'
 for p in (root/'index.html', root/'server-policy-test/index.html'):
     html = p.read_text()
     m = Meta()
