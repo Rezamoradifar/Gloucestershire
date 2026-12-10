@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {ShieldCheck,RefreshCw} from 'lucide-react';
+import {ShieldCheck} from 'lucide-react';
 import {v10PreviewActivity} from './v10-preview-client';
 import {useV3ChainClock} from './use-v3-chain-clock';
 import {formatUtcTime} from './utc-time';
@@ -17,7 +17,7 @@ export default function V10PreviewActivity({vault,wallet,chain,onConnect}:{vault
   async function refresh(){
    if(!client||signing.current||document.hidden)return;
    const read=++reads.current;
-   try{const status=await client.read();if(gen===generation.current&&read===reads.current)setObserved({status,at:Date.now()});}
+   try{const status=await client.read();if(gen===generation.current&&read===reads.current){setObserved({status,at:Date.now()});setMessage('');}}
    catch{if(gen===generation.current&&read===reads.current)setMessage('Preview status unavailable. Retry after checking your connection.');}
   }
   void refresh();const timer=window.setInterval(refresh,20000);
@@ -37,7 +37,7 @@ export default function V10PreviewActivity({vault,wallet,chain,onConnect}:{vault
  return <section className="gv2-panel gdp-clock gdp-activity-clock" aria-label="V10 preview access" data-active={active}>
   <h3><ShieldCheck size={18}/> V10 · 24-hour preview access</h3>
   <div role="timer" aria-live="off"><DigitalValue size="clock" value={expires===null?'--:--:--':v3Countdown(remaining)}/></div>
-  <p>{!wallet?'Connect your BNB Testnet wallet.':chain!==97?'Switch to BNB Testnet (97).':expires!==null?(active?'Active until ':'Expired ')+formatUtcTime(expires):'Ready for a free preview check-in.'}</p>
+  <p>{!wallet?'Connect your BNB Testnet wallet.':chain!==97?'Switch to BNB Testnet (97).':expires!==null?(active?'Active until ':'Expired ')+formatUtcTime(expires):observed?'Ready for a free preview check-in.':'Checking preview access status…'}</p>
   {!wallet?<button type="button" className="gv2-primary" onClick={onConnect}>Connect wallet</button>:
    <button type="button" className="gdp-sign-activity" disabled={!client||busy||active} aria-busy={busy} onClick={()=>void activate()}>{busy?'Waiting for signature…':active?'Preview access active':expires!==null?'Renew for 24 hours · Free':'Activate for 24 hours · Free'}</button>}
   <small>Testnet preview only. One message signature, no gas, deposit, token approval, earnings or payment. This is not on-chain registration or an earnings-keeper activation.</small>

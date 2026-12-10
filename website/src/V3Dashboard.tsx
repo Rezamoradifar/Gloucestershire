@@ -946,7 +946,7 @@ export default function V3Dashboard(){
        renderRequest={r=>withdrawItem(r,true)}/>
      </section>}
     </div>}
-    {tab==='profile'&&<V3SeparateTestAccounts config={config}/>}
+    {!v10Preview&&tab==='profile'&&<V3SeparateTestAccounts config={config}/>}
     </>}
     <footer className="gv2-foot">GLOBAL DROP TRADE · {marketTab?'COMMERCIAL ACTIVITY':'V3 ISOLATED TESTNET · No real deposits or guaranteed yield'}</footer>
    </main>
