@@ -59,12 +59,12 @@ html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.gdt-button
 html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.gdt-eyebrow,.gdt-section-number,.gdt-overline,.v3-capabilities-kicker,.v3-capability-top span,.v3-capability-top svg,.v3-card-link,.gdt-card-index) {color:var(--ed-accent)}
 html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.gdt-eyebrow>span,.v3-status-kicker i,.v3-bottom-inner i) {background:var(--ed-blue)}
 html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero-layout {
- min-height:0;padding-block:clamp(30px,5vw,75px);gap:clamp(20px,4vw,70px);
+ min-height:0;padding-block:clamp(24px,4vw,56px);gap:clamp(20px,3vw,48px);
 }
 html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero-copy {padding-block:14px}
 html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero h1 {
  font-family:var(--ed-serif);font-weight:700;color:var(--ed-ink);
- font-size:clamp(44px,6.1vw,94px);line-height:.98;letter-spacing:-.05em;
+ font-size:clamp(2rem,4.2vw,3.5rem);line-height:1.12;letter-spacing:-.035em;
 }
 html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero h1>span {color:var(--ed-ink)}
 html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero h1 em {white-space:normal;color:var(--ed-accent);-webkit-text-fill-color:currentColor}
@@ -156,7 +156,7 @@ html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classi
  font-family:var(--ed-serif);font-weight:600;letter-spacing:-.025em;color:var(--ed-ink);
 }
 html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-heading h1 {
- font-size:clamp(30px,3.8vw,52px);line-height:1.08;
+ font-size:clamp(1.375rem,2.4vw,1.875rem);line-height:1.2;
 }
 html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic :is(.gv2-primary,.gv1-action,.gdp-free-check) {
  background:var(--ed-blue);border-color:var(--ed-blue);color:var(--ed-on-blue);box-shadow:none;border-radius:5px;
@@ -185,7 +185,7 @@ html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classi
 @media(max-width:850px) {
  html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero-layout {grid-template-columns:minmax(0,1fr);gap:24px;padding-top:24px}
  html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero-art {width:100%;max-width:620px;justify-self:center;border-inline-start:0}
- html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero h1 {font-size:clamp(42px,8.5vw,66px)}
+ html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero h1 {font-size:clamp(1.875rem,6.8vw,2.625rem)}
  html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-world-figure {padding-inline:0}
 }
 @media(max-width:480px) {
@@ -196,4 +196,63 @@ html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classi
 }
 @media(prefers-reduced-motion:reduce) {
  html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-capability-card,.v3-action-primary,.v3-world-figure) {animation:none;transition:none}
+}
+
+/* Compact editorial scale. Keep body copy, form controls and user zoom readable;
+   only display headings, card titles and oversized spacing are reduced. */
+html:root[data-global-edition="editorial"][data-theme] .gdt-page h2 {
+ font-size:clamp(1.5rem,2.7vw,2.375rem);line-height:1.18;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-capabilities,.gdt-model-band,.gdt-ai-band,.gdt-section,.gdt-contact) h2 {
+ font-size:clamp(1.5rem,2.7vw,2.375rem);line-height:1.18;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-capability-card,.gdt-models,.gdt-challenges,.gdt-signal-grid,.gdt-demo-panel) h3 {
+ font-size:clamp(1.125rem,1.65vw,1.5rem);line-height:1.25;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .gdt-market-card h3 {
+ font-family:var(--ed-sans);font-size:1rem;letter-spacing:normal;line-height:1.4;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .gdt-brand {
+ font-size:1rem;line-height:1.15;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero .v3-hero-lead {
+ font-size:1rem;line-height:1.65;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .gdt-stats strong {
+ font-size:clamp(1.375rem,2.5vw,1.875rem);line-height:1.2;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .gdt-stats .gdt-stat-word {
+ font-size:clamp(1rem,1.7vw,1.25rem);
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-capabilities,.gdt-section) {
+ padding-block:clamp(36px,5vw,72px);
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-capability-card {
+ gap:24px;padding:clamp(16px,2vw,24px);min-height:240px;
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-sidebar .brand strong {
+ font-size:1.25rem;line-height:1.2;
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic :is(.gv2-panel-head,.gv3-desk-head,.gv3-claims-heading,.gv3-network-hero,.gdp-title,.gv1-section-head) :is(h2,h3) {
+ font-size:clamp(1.0625rem,1.5vw,1.25rem);line-height:1.3;
+}
+html:root[data-global-edition="editorial"][data-theme] :is(.gv3-workspace.gv2-classic,.gdt-page) .gv3-tape-summary h3 {
+ font-size:clamp(1.0625rem,1.6vw,1.25rem);line-height:1.3;
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-heading {
+ min-height:0;padding-block:16px;margin-block-end:16px;
+}
+@media(max-width:480px) {
+ html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero h1 {
+  font-size:clamp(1.75rem,7.8vw,2.25rem);line-height:1.15;margin-top:18px;
+ }
+ html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-capabilities,.gdt-section) {
+  padding-block:32px;
+ }
+ html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-capability-card {
+  min-height:0;gap:18px;
+ }
+ html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-heading h1 {
+  font-size:1.375rem;
+ }
 }
