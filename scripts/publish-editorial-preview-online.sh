@@ -95,7 +95,7 @@ build() {
     VITE_V3_UNIFIED_WALLET_ACTIONS=disabled VITE_WALLETCONNECT_PROJECT_ID= \
     VITE_V3_SOURCE_SHA="$REV" npm run build --prefix website
   [[ -s website/dist/index.html && -z $(find website/dist -type l -print -quit) ]] || fail EDITORIAL_BUILD_INVALID
-  grep -Fq 'black-editorial-compact' website/dist/index.html || fail EDITORIAL_BUILD_EDITION_MISSING
+  grep -Fq 'ai-commerce-emerald' website/dist/index.html || fail EDITORIAL_BUILD_EDITION_MISSING
   grep -Fq "$REV" website/dist/index.html || fail EDITORIAL_BUILD_REVISION_MISSING
 }
 # Preserve previously served static files, including content-addressed assets.
@@ -131,12 +131,12 @@ class Meta(HTMLParser):
             item = dict(attrs)
             if 'name' in item:
                 self.values[item['name']] = item.get('content')
-banner = '<div role="status" style="background:#080808;color:#83aaff;padding:10px;text-align:center;font:13px Arial;border-bottom:1px solid #1754e8">Editorial preview | BNB Testnet | Financial services not restored. No deposits. Read-only contract views. QR temporarily unavailable. <a style="color:#c3d7ff" href="/#dashboard">V7 accounts</a> | <a style="color:#c3d7ff" href="/server-policy-test/">V10 preview</a> | <a style="color:#c3d7ff" href="/">Home</a></div>'
+banner = '<div role="status" style="background:#142c23;color:#d6fa9b;padding:10px;text-align:center;font:13px Arial;border-bottom:1px solid #628e5c">Editorial preview | BNB Testnet | Financial services not restored. No deposits. Read-only contract views. QR temporarily unavailable. <a style="color:#e0f9cb" href="/#dashboard">V7 accounts</a> | <a style="color:#e0f9cb" href="/server-policy-test/">V10 preview</a> | <a style="color:#e0f9cb" href="/">Home</a></div>'
 for p in (root/'index.html', root/'server-policy-test/index.html'):
     html = p.read_text()
     m = Meta()
     m.feed(html)
-    if m.values.get('global-ui-edition') != 'black-editorial-compact' or m.values.get('global-source-revision') != rev or '<body>' not in html:
+    if m.values.get('global-ui-edition') != 'ai-commerce-emerald' or m.values.get('global-source-revision') != rev or '<body>' not in html:
         sys.exit('EDITORIAL_HTML_IDENTITY_INVALID')
     p.write_text(html.replace('<body>', '<body>'+banner, 1))
 PY
@@ -147,7 +147,7 @@ verify() {
   "${HTTPS[@]}" "https://$DOMAIN$route" -o "$received" &&
   cmp -s "$received" "$target" &&
   grep -Fq "$REV" "$received" &&
-  grep -Fq 'black-editorial-compact' "$received"
+  grep -Fq 'ai-commerce-emerald' "$received"
 }
 
 # Recheck the existing preview before replacing the directory.

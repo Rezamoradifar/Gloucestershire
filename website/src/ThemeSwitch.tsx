@@ -5,7 +5,7 @@ type Theme = 'dark' | 'light';
 const ThemeContext = createContext<{theme: Theme; toggle: () => void} | null>(null);
 
 function savedTheme(): Theme {
-  try { return localStorage.getItem('global-theme') === 'light' ? 'light' : 'dark'; }
+  try { return localStorage.getItem('global-theme') === 'dark' ? 'dark' : 'light'; }
   catch { return 'dark'; }
 }
 
@@ -19,7 +19,7 @@ export function ThemeProvider({children}: {children: ReactNode}) {
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#080808' : '#ffffff');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0d1915' : '#f5f4ed');
     try { localStorage.setItem('global-theme', theme); } catch { /* Storage can be disabled. */ }
   }, [theme]);
   return <ThemeContext.Provider value={{theme, toggle}}>{children}</ThemeContext.Provider>;

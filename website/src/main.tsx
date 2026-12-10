@@ -6,6 +6,7 @@ import './international.css';
 import './theme.css';
 import './refinement.css';
 import './black-editorial.css';
+import './ai-commerce-edition.css';
 import {ThemeProvider} from './ThemeSwitch';
 import Root from './Root';
 import {migrateGlobalV2BrowserOnce} from './v2-cache-cleanup';
