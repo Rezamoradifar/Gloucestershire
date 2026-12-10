@@ -78,6 +78,9 @@ jobs:
           package-manager-cache: false
       - run: npm ci --no-audit --no-fund
       - run: npm audit --omit=dev
+      - run: npm ci --prefix website --ignore-scripts --no-audit --no-fund
+      - run: npm audit --prefix website --omit=dev
+      - run: node --test test/ws-security-locks.test.mjs
       - run: node scripts/server-mainnet.mjs plan
       - name: Managed staging and rollback
         run: |

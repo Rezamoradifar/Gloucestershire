@@ -28,7 +28,16 @@
   },
   "overrides": {
     "ethers": {
-      "ws": "8.21.0"
+      "ws": "8.23.0"
+    },
+    "viem": {
+      "ws": "8.23.0"
+    },
+    "@solana/rpc-subscriptions-channel-websocket": {
+      "ws": "8.23.0"
+    },
+    "@walletconnect/jsonrpc-ws-connection": {
+      "ws": "7.5.14"
     }
   },
   "engines": {
