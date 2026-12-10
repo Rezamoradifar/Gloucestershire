@@ -9,6 +9,7 @@ import V3PortfolioOverview from './V3PortfolioOverview';
 import type {V3Snapshot} from './v3-chain';
 import {activityStatuses, useTradingActivity} from './use-trading-activity';
 import V3DropshippingTape from './V3DropshippingTape';
+import TradingDemo from './TradingDemo';
 import './v3-trading-desk.css';
 
 const labels = {market:'Kraken public market', kraken:'Global exchange account'};
@@ -85,7 +86,7 @@ function ActivityTape({source,pair}:{source:'market'|'kraken';pair:Pair}) {
           {row.side==='buy'?'Buy':'Sell'}</span></span>
         <strong role="cell">{publicMarket?priceFormat.format(Number(row.price)):row.item}</strong>
         <span role="cell">{formatTradeAmount(row.amount)} <small>{row.unit==='BASE'?'base units':row.unit}</small></span>
-        <time role="cell" dateTime={row.time} title={formatUtcTime(row.time)}>{publicMarket?row.time.slice(11,19):dateFormat.format(new Date(row.time))}</time>
+        <time role="cell" dateTime={row.time} title={formatUtcTime(row.time)}>{publicMarket?formatUtcTime(row.time).slice(11,19):dateFormat.format(new Date(row.time))}</time>
       </div>)}
     </div>:<div className="gv3-tape-empty"><CirclePause size={19} aria-hidden="true"/><span>{!feed?'Retrieving records…':
       feed.status==='not_configured'?'Activity will appear when this account is connected.':
@@ -101,19 +102,19 @@ function ActivityTape({source,pair}:{source:'market'|'kraken';pair:Pair}) {
 }
 
 export default function V3TradingDesk({view}:{view?:V3Snapshot|null}={}) {
-  const [section,setSection]=useState<'market'|'exchange'|'stores'>('stores');
+  const [section,setSection]=useState<'market'|'exchange'|'stores'|'demo'>('stores');
   const [pair,setPair]=useState<Pair>('BTC/USD'), [showSummary,setShowSummary]=useState(false);
   const source=section==='exchange'?'kraken':'market';
   return <>{view&&<V3PortfolioOverview view={view}/>}<section className="gv3-trading-desk" aria-labelledby="gv3-trading-title">
-    <div className="gv3-desk-head"><h2 id="gv3-trading-title"><Activity size={20} aria-hidden="true"/> Live trading activity</h2>
+    <div className="gv3-desk-head"><h2 id="gv3-trading-title"><Activity size={20} aria-hidden="true"/> {section==='demo'?'Simulated trading example':'Live trading activity'}</h2>
       {section==='market'?<label><span className="gv3-sr-only">Market pair</span><select value={pair} onChange={e=>setPair(e.target.value as Pair)}>
         {Object.keys(markets).map(name=><option key={name}>{name}</option>)}</select></label>:
        <Radio size={17} aria-hidden="true"/>}</div>
     <div className="gv3-desk-tabs" role="group" aria-label="Activity source">
-      {([['stores','Dropshipping'],['market','Public market'],['exchange','Global exchange']] as const).map(([id,label])=>
+      {([['stores','Dropshipping'],['market','Public market'],['exchange','Global exchange'],['demo','Demo (simulation)']] as const).map(([id,label])=>
         <button type="button" key={id} aria-pressed={section===id} onClick={()=>{setSection(id);setShowSummary(false);}}>{label}</button>)}
     </div>
-    {section==='stores'?<>
+    {section==='demo'?<TradingDemo/>:section==='stores'?<>
       <V3DropshippingTape/>
       <details className="gv3-seller-summary" open={showSummary} onToggle={e=>setShowSummary(e.currentTarget.open)}><summary>Seller summary and product listings</summary>{showSummary&&<V3CommercePanel/>}</details>
     </>:<ActivityTape key={source+(section==='market'?pair:'')} source={source} pair={pair}/>}
