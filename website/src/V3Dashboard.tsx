@@ -798,7 +798,7 @@ export default function V3Dashboard(){
      <button onClick={()=>void refresh()}>Retry blockchain verification</button></section>}
     {tab==='profile'&&(!panelLayout||!view)&&walletCheck}
     {tab==='overview'&&!panelLayout&&memberServices}
-    {view&&<div className="gv3-sync-line" aria-live="off"><span className="gv3-live-status">{loading?'CHECKING BLOCKCHAIN':'AUTO REFRESH · 20 SEC'}</span>
+    {view&&<div className="gv3-sync-line" aria-live="off"><span className="gv3-live-status">{loading?'CHECKING BLOCKCHAIN':independentTab?'LAST VERIFIED ACCOUNT BLOCK':'AUTO REFRESH · 20 SEC'}</span>
      <span>UTC reference · Verified block {view.block.toLocaleString('en-US')} · {formatUtcTime(view.asOf)}</span></div>}
     {tab==='overview'&&<V3ClassicOverview view={view} connected={Boolean(wallet)} busy={busy||reviewRequired} readOnly={unifiedReadOnly} unifiedRelease={Boolean(config.unified)} loading={loading} connecting={connecting}
      value={value} onValue={setValue} referrer={referrer} onReferrer={setReferrer} invalidInvite={invalidInvite}
