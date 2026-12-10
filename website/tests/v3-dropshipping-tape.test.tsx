@@ -3,6 +3,8 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {DropshippingRecords} from '../src/V3DropshippingTape';
 import V3TradingDesk from '../src/V3TradingDesk';
 import V3LiveTrades from '../src/V3LiveTrades';
+import TradingDemo from '../src/TradingDemo';
+import {formatUtcTime} from '../src/utc-time';
 import {interruptedFeed,readAccountFeed,StoreTransportError,storeSnapshotLifetime,type Feed} from '../src/trading-activity';
 
 const now=Date.parse('2026-11-25T10:00:00Z');
@@ -24,8 +26,18 @@ describe('live dropshipping trades',()=>{
    const html=renderToStaticMarkup(element);
    expect(html).toMatch(/aria-pressed="true"[^>]*>Dropshipping/);
    expect(html).toContain('Public market');expect(html).toContain('Global exchange');
+   expect(html).toContain('Demo (simulation)');
+   expect(html).not.toContain('Example desk lamp');
    expect(html).toContain('Refresh dropshipping trades');
   }
+ });
+ it('keeps simulated examples separate from real trading and normalizes offset timestamps to UTC',()=>{
+  const html=renderToStaticMarkup(<TradingDemo/>);
+  expect(html).toContain('SIMULATION ONLY');
+  expect(html).toContain('Example desk lamp');
+  expect(html).toContain('No orders or transactions are placed');
+  expect(html).not.toContain('Last confirmed');
+  expect(formatUtcTime('2026-11-25T13:00:00+03:30')).toBe('2026-11-25 09:30:00 UTC');
  });
  it('accepts legacy rows with no details and only complete consistent same-sale profit',()=>{
   expect(feed().rows[0]).toEqual(row);

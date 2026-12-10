@@ -1,3 +1,4 @@
+import {formatUtcTime} from './utc-time';
 import {useEffect,useRef,useState} from 'react';
 import {Bell,CheckCheck,Clock3,ExternalLink,Info,ShieldCheck} from 'lucide-react';
 import {Interface,zeroPadValue} from 'ethers';
@@ -48,7 +49,7 @@ export default function NotificationCenter({who,data,connected}:{who:string;data
      if(activity.requirementActive){
       const deadline=activity.activeUntil??0,now=Math.floor(Date.now()/1000);
       if(!activity.activityCurrent||deadline<=now)next.push({id:'activity-expired-'+String(activity.lastCheckInAt??0),title:'Daily activity needs renewal',detail:'The activity condition is enabled. Check in with a wallet signature to renew your 24-hour window.',when:'',kind:'activity'});
-      else if(deadline-now<7200)next.push({id:'activity-near-'+deadline,title:'Activity window ending soon',detail:'Your recorded activity window expires at '+new Date(deadline*1000).toLocaleString()+'.',when:'',kind:'activity'});
+      else if(deadline-now<7200)next.push({id:'activity-near-'+deadline,title:'Activity window ending soon',detail:'Your recorded activity window expires at '+formatUtcTime(deadline)+'.',when:'',kind:'activity'});
      }
     }catch{faults.push('activity');}
     try{
@@ -88,7 +89,7 @@ export default function NotificationCenter({who,data,connected}:{who:string;data
    {message&&<p className="inline-error" role="status">{message}</p>}
    {items.length?<ul className="v2-notice-list">{items.map(item=><li key={item.id} className={seen.includes(item.id)?'viewed':'new'}>
     <span className="v2-notice-icon">{item.kind==='activity'?<Clock3 size={17}/>:item.kind==='chain'?<ShieldCheck size={17}/>:<Info size={17}/>}</span>
-    <div><strong>{item.title}</strong><p>{item.detail}</p>{item.when&&<small>{new Date(item.when).toLocaleString()}</small>}{item.href&&<a href={item.href} target="_blank" rel="noopener noreferrer">View receipt <ExternalLink size={13}/></a>}</div>
+    <div><strong>{item.title}</strong><p>{item.detail}</p>{item.when&&<small>{formatUtcTime(item.when)}</small>}{item.href&&<a href={item.href} target="_blank" rel="noopener noreferrer">View receipt <ExternalLink size={13}/></a>}</div>
    </li>)}</ul>:!busy?<p className="muted">No recent notifications available from connected sources.</p>:null}
    <p className="v2-notice-footer">Updates while this dashboard is open. Read markers stay in this browser; this is not a push-notification service.</p>
   </div>}

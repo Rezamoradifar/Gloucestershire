@@ -1,0 +1,258 @@
+/* Black Editorial edition: presentation only. Existing routes, data and transaction guards remain unchanged. */
+html:root[data-global-edition="editorial"][data-theme] {
+ --ed-bg:#080808; --ed-card:#101010; --ed-surface:#151515; --ed-paper:#e6e8ed;
+ --ed-ink:#f5f5f4; --ed-muted:#b2b5bd; --ed-line:#34373d;
+ --ed-blue:#1754e8; --ed-accent:#83aaff; --ed-on-blue:#fff; --ed-on-accent:#080808; --ed-tint:#14264c;
+ --ed-good:#7bdcb1; --ed-bad:#ff9b9b; --ed-warn:#f0c986;
+ --ed-serif:Georgia,"Times New Roman",serif;
+ --ed-sans:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ --ink:var(--ed-ink); --muted:var(--ed-muted); --line:var(--ed-line);
+ background:var(--ed-bg); color:var(--ed-ink);
+}
+html:root[data-global-edition="editorial"][data-theme][data-theme="light"] {
+ --ed-bg:#fff; --ed-card:#fff; --ed-surface:#f4f4f5; --ed-paper:#fff;
+ --ed-ink:#15171a; --ed-muted:#515661; --ed-line:#d1d4d9;
+ --ed-blue:#174dd6; --ed-accent:#1645b8; --ed-on-blue:#fff; --ed-on-accent:#fff; --ed-tint:#eaf0ff;
+ --ed-good:#136844; --ed-bad:#a62339; --ed-warn:#805111;
+}
+html:root[data-global-edition="editorial"][data-theme] :is(body,.gdt-page,.shell,.workspace) {
+ background:var(--ed-bg);color:var(--ed-ink);
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page {
+ --gold:var(--ed-accent); --text:var(--ed-ink); --dim:var(--ed-muted); --border:var(--ed-line);
+ font-family:var(--ed-sans);
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(h1,h2,h3) {
+ font-family:var(--ed-serif);font-weight:600;letter-spacing:-.035em;color:var(--ed-ink);
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(h1,h2,h3) em {
+ background:none;color:var(--ed-accent);-webkit-text-fill-color:currentColor;font-family:var(--ed-serif);
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page p {color:var(--ed-muted)}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.gdt-header,.gdt-footer,.gdt-model-band,.gdt-ai-band,.gdt-market-region,.v3-hero,.v3-hero-bottom) {
+ background:var(--ed-bg);color:var(--ed-ink);border-color:var(--ed-line);box-shadow:none;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .gdt-header {
+ border-bottom:1px solid var(--ed-line);
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .gdt-brand {
+ color:var(--ed-ink);font-family:var(--ed-serif);letter-spacing:.035em;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .gdt-mark,
+html:root[data-global-edition="editorial"][data-theme] .brand-icon {
+ background:var(--ed-blue)!important;color:var(--ed-on-blue)!important;
+ border-color:var(--ed-blue)!important;box-shadow:none!important;border-radius:6px;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.gdt-links,.gdt-menu-button,.v3-header-theme) {
+ color:var(--ed-ink);
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .gdt-links.open {
+ background:var(--ed-card)!important;color:var(--ed-ink)!important;
+ border-color:var(--ed-line)!important;box-shadow:none!important;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .gdt-links.open a {color:var(--ed-ink)!important}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.gdt-button,.v3-action-primary) {
+ background:var(--ed-blue)!important;border-color:var(--ed-blue)!important;color:var(--ed-on-blue)!important;
+ box-shadow:none;border-radius:5px;font-weight:700;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.gdt-button,.v3-action-primary):hover {filter:brightness(1.12)}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.gdt-eyebrow,.gdt-section-number,.gdt-overline,.v3-capabilities-kicker,.v3-capability-top span,.v3-capability-top svg,.v3-card-link,.gdt-card-index) {color:var(--ed-accent)}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.gdt-eyebrow>span,.v3-status-kicker i,.v3-bottom-inner i) {background:var(--ed-blue)}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero-layout {
+ min-height:0;padding-block:clamp(24px,4vw,56px);gap:clamp(20px,3vw,48px);
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero-copy {padding-block:14px}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero h1 {
+ font-family:var(--ed-serif);font-weight:700;color:var(--ed-ink);
+ font-size:clamp(2rem,4.2vw,3.5rem);line-height:1.12;letter-spacing:-.035em;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero h1>span {color:var(--ed-ink)}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero h1 em {white-space:normal;color:var(--ed-accent);-webkit-text-fill-color:currentColor}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero .v3-hero-lead {color:var(--ed-muted);max-width:51ch}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-status-kicker {
+ border:1px solid var(--ed-line);border-radius:4px;background:var(--ed-card);color:var(--ed-ink);
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-status-light {background:var(--ed-blue);box-shadow:none}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-action-secondary,.v3-bottom-inner a) {color:var(--ed-ink)!important}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-action-secondary>span {border-color:var(--ed-line);color:var(--ed-accent)}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero-highlights {border-color:var(--ed-line);margin-top:32px}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-hero-highlights svg,.v3-hero-disclaimer>span) {color:var(--ed-accent)}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero-highlights strong {color:var(--ed-ink)}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-hero-highlights small,.v3-hero-disclaimer,.v3-bottom-inner span) {color:var(--ed-muted)}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-hero-atmosphere,.v3-hero-art-grid,.v3-world-ring,.v3-world-halo,.v3-world-orbit-dot,.v3-floating-panel,.v3-art-coordinates,.v3-card-backdrop) {display:none}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero-art {
+ min-height:0;align-self:center;transform:none;padding:0;position:relative;
+ border-block:1px solid var(--ed-line);border-inline-start:1px solid var(--ed-line);
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-world-figure {
+ position:relative;inset:auto;display:block;margin:0;padding:12px 12px 0;
+ background:transparent;border:0;border-radius:0;overflow:visible;
+ box-shadow:none;transform:none;animation:none;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-world-figure::after {display:none}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .editorial-artwork {display:block;width:100%;height:auto;color:var(--ed-ink)}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-world-figure figcaption {
+ position:static;color:var(--ed-muted);font-size:10px;letter-spacing:.12em;text-shadow:none;padding:12px;text-align:left;
+ border-top:1px solid var(--ed-line);
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-capability-card,.gdt-challenges article,.gdt-models article,.gdt-signal-grid article,.gdt-demo-panel,.gdt-market-card,.gdt-market-search,.gdt-market-empty,.gdt-policy,.gdt-hero-insight,.gdt-source-strip>span,.gdt-stats,.gdt-orbit-label) {
+ background:var(--ed-card);color:var(--ed-ink);border:1px solid var(--ed-line);
+ border-radius:6px;box-shadow:none;backdrop-filter:none;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.gdt-challenges article,.gdt-models article,.gdt-signal-grid article,.v3-capability-card):hover {
+ border-color:var(--ed-accent);box-shadow:none;transform:none;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-capability-card,.v3-card-02,.v3-card-03) {min-height:285px}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.gdt-model-photo img,.gdt-signal-photo img,.gdt-intelligence-earth img,.gdt-neural-inset img) {
+ filter:grayscale(1) contrast(1.08); 
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.gdt-section,.v3-capabilities) {border-block-start:1px solid var(--ed-line)}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.gdt-market-toolbar button,.gdt-search-field,.gdt-search-field input,.gdt-market-sort select,.gdt-motion-control,.gdt-dialog) {
+ background:var(--ed-surface);border-color:var(--ed-line);color:var(--ed-ink);box-shadow:none;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.gdt-market-toolbar button[aria-pressed=true],.gdt-step-list button[aria-selected=true]) {
+ background:var(--ed-tint);color:var(--ed-accent);border-color:var(--ed-accent);
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.gdt-market-copy h3,.gdt-market-copy strong,.gdt-market-empty h3,.gdt-demo-panel strong) {color:var(--ed-ink)}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .gv3-trading-desk {
+ --glass-ink:var(--ed-ink);--glass-muted:var(--ed-muted);--glass-line:var(--ed-line);
+ --glass-accent:var(--ed-accent);--glass-sell:var(--ed-bad);--glass-warm:var(--ed-warn);
+ --glass-tab:var(--ed-tint);--glass-inset:var(--ed-surface);
+}
+/* All account routes and staff views share the same tokens, including the V10 refresh. */
+html:root[data-global-edition="editorial"][data-theme] .gv2.gv3-workspace,
+html:root[data-global-edition="editorial"][data-theme][data-theme="light"] .gv2.gv3-workspace.gv3-panel-refresh {
+ --glass-ink:var(--ed-ink);--glass-muted:var(--ed-muted);--glass-line:var(--ed-line);
+ --glass-accent:var(--ed-accent);--glass-warm:var(--ed-warn);--glass-success:var(--ed-good);
+ --glass-sell:var(--ed-bad);--glass-on-accent:var(--ed-on-accent);
+ --glass-bg:var(--ed-bg);--glass-surface:var(--ed-card);--glass-inset:var(--ed-surface);
+ --glass-nav:var(--ed-card);--glass-tab:var(--ed-tint);--glass-edge:var(--ed-line);
+ --glass-shadow:none;--glass-aura:transparent;--glass-haze:transparent;--glass-hero-shade:var(--ed-card);
+ --panel-base:var(--ed-bg);--panel-nav:var(--ed-card);--panel-surface:var(--ed-card);
+ --panel-surface-inset:var(--ed-surface);--panel-line:var(--ed-line);--panel-text:var(--ed-ink);
+ --panel-muted:var(--ed-muted);--panel-accent:var(--ed-accent);--panel-accent-wash:var(--ed-tint);
+ --panel-on-accent:var(--ed-on-accent);--panel-warm:var(--ed-warn);--panel-radius:6px;
+ --gv1-muted:var(--ed-muted);--gv1-border:var(--ed-line);--ink:var(--ed-ink);--muted:var(--ed-muted);
+ font-family:var(--ed-sans);background:var(--ed-bg);color:var(--ed-ink);
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-workspace {
+ background:var(--ed-bg);color:var(--ed-ink);
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic :is(.gv2-classic-topbar,.gv2-sidebar,.gv2-mobile-bottom) {
+ background:var(--ed-card);border-color:var(--ed-line);backdrop-filter:none;box-shadow:none;
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-sidebar .brand strong {
+ font-family:var(--ed-serif);font-weight:700;letter-spacing:.03em;
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic :is(.gv2-heading,.gv2-panel,.gv1-asset-card,.gv3-cycle,.gv3-network-hero,.gv3-claims-readout,.gv3-payment-map,.gv3-trading-desk,.gv3-support,.gdp-clock,.gdp-panel-earnings,.gdp-ledger-entry) {
+ background:var(--ed-card);border-color:var(--ed-line);border-radius:6px;box-shadow:none;backdrop-filter:none;
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-heading {
+ border-block-start:2px solid var(--ed-accent);border-radius:0;padding-inline:0;background:var(--ed-bg);
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-heading::before {display:none}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-heading :is(h1,h2),
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic :is(.gv2-panel-head,.gv3-desk-head,.gv3-claims-heading,.gv3-network-hero,.gdp-title) :is(h2,h3) {
+ font-family:var(--ed-serif);font-weight:600;letter-spacing:-.025em;color:var(--ed-ink);
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-heading h1 {
+ font-size:clamp(1.375rem,2.4vw,1.875rem);line-height:1.2;
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic :is(.gv2-primary,.gv1-action,.gdp-free-check) {
+ background:var(--ed-blue);border-color:var(--ed-blue);color:var(--ed-on-blue);box-shadow:none;border-radius:5px;
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic :is(.gv3-history-filters,.gv3-admin-sections,.gv3-community-links,.gv3-desk-tabs,.gv3-store-filters) button[aria-pressed=true],
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-mobile-bottom button[aria-current="page"],
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-sidebar nav button.active {
+ color:var(--ed-accent);background:var(--ed-tint);border-color:var(--ed-line);
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic :is(.gv3-source,.gv3-history-row,.gv3-withdrawal-row,.gv3-withdraw-receipt,.gv3-current-total,.gv3-claim-grid>div,.gv3-network-stats>div,.gdp-ledger-detail,.gdp-identity,.gdp-profile-grid>div,.gdp-team-metrics>div,.gv3-store-row) {
+ background:var(--ed-surface);border-color:var(--ed-line);border-radius:5px;box-shadow:none;
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic :is(input:not([type=checkbox],[type=radio]),select,textarea),
+html:root[data-global-edition="editorial"][data-theme] :is(.confirm-dialog,.wallet-modal,.modal,.gdt-dialog) {
+ background:var(--ed-surface);color:var(--ed-ink);border-color:var(--ed-line);
+}
+html:root[data-global-edition="editorial"][data-theme] .global-theme-toggle {
+ background:var(--ed-card);color:var(--ed-ink);border:1px solid var(--ed-line);box-shadow:none;border-radius:5px;
+}
+html:root[data-global-edition="editorial"][data-theme] :is(a,button,input,select,textarea,summary):focus-visible {
+ outline:2px solid var(--ed-accent);outline-offset:3px;
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-primary:disabled,
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv1-action:disabled {opacity:.55;cursor:not-allowed}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-foot {border-color:var(--ed-line);color:var(--ed-muted)}
+@media(max-width:850px) {
+ html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero-layout {grid-template-columns:minmax(0,1fr);gap:24px;padding-top:24px}
+ html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero-art {width:100%;max-width:620px;justify-self:center;border-inline-start:0}
+ html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero h1 {font-size:clamp(1.875rem,6.8vw,2.625rem)}
+ html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-world-figure {padding-inline:0}
+}
+@media(max-width:480px) {
+ html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero-highlights {grid-template-columns:minmax(0,1fr);gap:12px}
+ html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-status-kicker {font-size:9px;letter-spacing:.06em}
+ html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-capability-card {min-height:220px}
+ html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-heading {padding-inline:8px}
+}
+@media(prefers-reduced-motion:reduce) {
+ html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-capability-card,.v3-action-primary,.v3-world-figure) {animation:none;transition:none}
+}
+
+/* Compact editorial scale. Keep body copy, form controls and user zoom readable;
+   only display headings, card titles and oversized spacing are reduced. */
+html:root[data-global-edition="editorial"][data-theme] .gdt-page h2 {
+ font-size:clamp(1.5rem,2.7vw,2.375rem);line-height:1.18;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-capabilities,.gdt-model-band,.gdt-ai-band,.gdt-section,.gdt-contact) h2 {
+ font-size:clamp(1.5rem,2.7vw,2.375rem);line-height:1.18;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-capability-card,.gdt-models,.gdt-challenges,.gdt-signal-grid,.gdt-demo-panel) h3 {
+ font-size:clamp(1.125rem,1.65vw,1.5rem);line-height:1.25;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .gdt-market-card h3 {
+ font-family:var(--ed-sans);font-size:1rem;letter-spacing:normal;line-height:1.4;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .gdt-brand {
+ font-size:1rem;line-height:1.15;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero .v3-hero-lead {
+ font-size:1rem;line-height:1.65;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .gdt-stats strong {
+ font-size:clamp(1.375rem,2.5vw,1.875rem);line-height:1.2;
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .gdt-stats .gdt-stat-word {
+ font-size:clamp(1rem,1.7vw,1.25rem);
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-capabilities,.gdt-section) {
+ padding-block:clamp(36px,5vw,72px);
+}
+html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-capability-card {
+ gap:24px;padding:clamp(16px,2vw,24px);min-height:240px;
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-sidebar .brand strong {
+ font-size:1.25rem;line-height:1.2;
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic :is(.gv2-panel-head,.gv3-desk-head,.gv3-claims-heading,.gv3-network-hero,.gdp-title,.gv1-section-head) :is(h2,h3) {
+ font-size:clamp(1.0625rem,1.5vw,1.25rem);line-height:1.3;
+}
+html:root[data-global-edition="editorial"][data-theme] :is(.gv3-workspace.gv2-classic,.gdt-page) .gv3-tape-summary h3 {
+ font-size:clamp(1.0625rem,1.6vw,1.25rem);line-height:1.3;
+}
+html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-heading {
+ min-height:0;padding-block:16px;margin-block-end:16px;
+}
+@media(max-width:480px) {
+ html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-hero h1 {
+  font-size:clamp(1.75rem,7.8vw,2.25rem);line-height:1.15;margin-top:18px;
+ }
+ html:root[data-global-edition="editorial"][data-theme] .gdt-page :is(.v3-capabilities,.gdt-section) {
+  padding-block:32px;
+ }
+ html:root[data-global-edition="editorial"][data-theme] .gdt-page .v3-capability-card {
+  min-height:0;gap:18px;
+ }
+ html:root[data-global-edition="editorial"][data-theme] .gv3-workspace.gv2-classic .gv2-heading h1 {
+  font-size:1.375rem;
+ }
+}

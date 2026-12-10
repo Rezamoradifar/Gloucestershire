@@ -7,13 +7,17 @@ beforeEach(()=>vi.stubGlobal('window',{matchMedia:()=>({matches:false})}));
 afterEach(()=>vi.unstubAllGlobals());
 
 describe('Global immersive V3 landing hero',()=>{
- it('is visibly different from the old landing with a new headline and prominent Earth artwork',()=>{
+ it('is visibly different from the old landing with a new headline and accessible editorial artwork',()=>{
   const html=renderToStaticMarkup(<ImmersiveHero/>);
   expect(html).toContain('global-immersive-v3');
   expect(html).toContain('The world is');
   expect(html).toContain('possibility.');
   expect(html).not.toContain('A world of');
-  expect(html).toContain('intelligence-earth-1280.webp');
+  expect(html).not.toContain('intelligence-earth-1280.webp');
+  expect(html).toContain('class="editorial-artwork"');
+  expect(html).toContain('role="img" aria-labelledby="editorial-art-title"');
+  expect(html).toContain('Concept illustration of a connected warehouse, market data and global delivery network');
+  expect(html).toContain('GLOBAL COMMERCE / EDITORIAL ILLUSTRATION');
   expect(html).toContain('v3-floating-intelligence');
   expect(html).toContain('v3-world-ring');
   expect(html).toContain('SCROLL TO EXPLORE');
