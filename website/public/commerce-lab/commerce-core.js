@@ -30,7 +30,7 @@ export function compareQuotes(quotes){
  if(!rows.every(q=>q.currency===rows[0].currency&&q.product===rows[0].product&&q.salePrice===rows[0].salePrice))throw Error('Compare the same product, sale price and currency.');
  return rows.sort((a,b)=>{const x=signedCents(a.estimatedContribution),y=signedCents(b.estimatedContribution);return x>y?-1:x<y?1:0;});
 }
-function signedCents(v){return v.startsWith('-')?-cents(v.slice(1)):cents(v);}
+function signedCents(v){const negative=v.startsWith('-');const [a,b]=v.replace(/^-/,'').split('.');return (negative?-1n:1n)*(BigInt(a)*100n+BigInt(b));}
 const payments=['pending','paid','partially_refunded','refunded','cancelled'];
 const fulfillments=['not_started','processing','shipped','delivered','returned','cancelled','unknown'];
 export function reconcileOrders(records){

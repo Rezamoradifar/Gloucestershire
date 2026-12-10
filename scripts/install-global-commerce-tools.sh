@@ -64,7 +64,7 @@ with tarfile.open(sys.argv[1]) as t:
 PY
 mkdir "$WORK/runtime"
 tar --no-same-owner --no-same-permissions -xzf "$WORK/release.tar.gz" -C "$WORK/runtime"
-for p in server/commerce-catalog-only.mjs server/marketplace.mjs server/commerce-ai-review.mjs server/commerce-ebay.mjs scripts/commerce-ops.mjs scripts/global-commerce-backup.sh website/public/commerce-lab/index.html website/public/commerce-lab/lab.mjs website/public/commerce-lab/lab.css website/public/commerce-lab/commerce-core.mjs; do test -f "$WORK/runtime/$p"; done
+for p in server/commerce-catalog-only.mjs server/marketplace.mjs server/commerce-ai-review.mjs server/commerce-ebay.mjs scripts/commerce-ops.mjs scripts/global-commerce-backup.sh website/public/commerce-lab/index.html website/public/commerce-lab/lab.js website/public/commerce-lab/lab.css website/public/commerce-lab/commerce-core.js; do test -f "$WORK/runtime/$p"; done
 chown -R root:root "$WORK/runtime"
 chmod -R u=rwX,go=rX "$WORK/runtime"
 chmod 755 "$WORK/runtime/scripts/global-commerce-backup.sh"

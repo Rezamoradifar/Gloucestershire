@@ -7,9 +7,12 @@ export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 DEST=/var/backups/global-commerce
 install -d -m 700 -o root -g root "$DEST"
 [[ ! -L $DEST && $(stat -c %u "$DEST") == 0 ]] || exit 1
+exec 8>/run/lock/global-editorial-preview-online.lock
+flock -s -w 30 8 || exit 1
 exec 9>/run/lock/global-commerce-backup.lock
 flock -n 9 || exit 1
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+[[ ! -e $DEST/global-$STAMP.tar.gz && ! -e $DEST/global-$STAMP.sha256 ]] || { echo BACKUP_TIMESTAMP_EXISTS >&2; exit 1; }
 TMP=$(mktemp -d "$DEST/.snapshot.XXXXXXXX")
 trap 'rm -rf -- "$TMP"' EXIT
 paths=(var/www/globaldroptrade-status opt/globaldroptrade-recovery-api opt/global-commerce-tools etc/nginx/sites-available/globaldroptrade.online etc/systemd/system/global-recovery-api.service etc/systemd/system/global-commerce-catalog.service etc/systemd/system/global-commerce-backup.service etc/systemd/system/global-commerce-backup.timer)

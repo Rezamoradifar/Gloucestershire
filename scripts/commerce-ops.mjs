@@ -1,5 +1,5 @@
 import fs from 'node:fs/promises';
-import {compareQuotes,reconcileOrders} from '../website/public/commerce-lab/commerce-core.mjs';
+import {compareQuotes,reconcileOrders} from '../website/public/commerce-lab/commerce-core.js';
 import {reviewPublicProduct} from '../server/commerce-ai-review.mjs';
 import {createCommerceStatus} from '../server/commerce-ebay.mjs';
 const [command,file,confirmation]=process.argv.slice(2);

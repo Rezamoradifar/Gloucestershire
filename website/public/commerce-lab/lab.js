@@ -1,4 +1,4 @@
-import {analyzeQuote,compareQuotes,reconcileOrders} from './commerce-core.mjs';
+import {analyzeQuote,compareQuotes,reconcileOrders} from './commerce-core.js';
 const $=id=>document.getElementById(id);
 let current=null,quotes=[],report=null;
 function text(parent,tag,value,cls){const node=document.createElement(tag);node.textContent=String(value);if(cls)node.className=cls;parent.append(node);return node;}
