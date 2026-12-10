@@ -1,0 +1,2 @@
+# V10 editorial photo edition
+Restores the original compact black and electric-blue editorial appearance. Reuses existing concept photographs in the hero and destination cards, retains the product research examples and all V10 preview access controls. No financial or API changes. No new business scale claims or live product data.
