@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"><meta name="theme-color" content="#172e24"><title>Global | Commerce Research Lab</title><link rel="stylesheet" href="./lab.css"></head>
+<body><header><a class="brand" href="/">GLOBAL<span>COMMERCE / LAB</span></a><span class="tag">Research &amp; operations</span></header>
+<main><section class="hero"><span class="eyebrow">PRODUCT RESEARCH / COST CONTROL</span><h1>Know the costs.<br><em>Before the sale.</em></h1><p>Compare supplier quotes and reconcile actual order records. This workspace is independent of testnet accounts, deposits and member earnings.</p><div class="pills"><span>Exact decimal accounting</span><span>Local browser calculations</span><span>Provider evidence required</span></div></section>
+<section class="panel" aria-labelledby="quote-title"><div class="section-head"><div><span class="eyebrow">01 / SOURCING</span><h2 id="quote-title">Product cost analysis</h2><p>Enter the amounts for one unit in a single currency. Include zero explicitly where a cost is genuinely zero. Do not enter personal information.</p></div></div>
+<form id="quote-form"><div class="grid">
+<label>Product / SKU<input name="product" required maxlength="120"></label>
+<label>Supplier name<input name="supplierName" required maxlength="120"></label>
+<label>Quote reference (non-sensitive)<input name="evidenceRef" required maxlength="200"></label>
+<label>Currency<select name="currency"><option>USD</option><option>EUR</option><option>GBP</option><option>CAD</option><option>AUD</option><option>CHF</option></select></label>
+<label>Expected selling price<input name="salePrice" inputmode="decimal" required placeholder="0.00"></label>
+<label>Supplier cost<input name="supplier" inputmode="decimal" required placeholder="0.00"></label>
+<label>Shipping<input name="shipping" inputmode="decimal" required placeholder="0.00"></label>
+<label>Marketplace fees<input name="marketFees" inputmode="decimal" required placeholder="0.00"></label>
+<label>Payment fees<input name="paymentFees" inputmode="decimal" required placeholder="0.00"></label>
+<label>Advertising<input name="advertising" inputmode="decimal" required placeholder="0.00"></label>
+<label>Tax / duty cost<input name="taxDuty" inputmode="decimal" required placeholder="0.00"></label>
+<label>Other costs<input name="otherCosts" inputmode="decimal" required placeholder="0.00"></label>
+<label>Expected return reserve<input name="returnsReserve" inputmode="decimal" required placeholder="0.00"></label></div>
+<div class="actions"><button type="submit">Calculate contribution</button><button type="button" class="outline" id="save-quote" disabled>Add to comparison</button></div>
+</form><p id="quote-error" role="alert"></p><div id="quote-results" class="metrics" aria-live="polite"></div><p class="note">Estimates are not recorded sales, actual profit or investment returns. Break-even price assumes entered costs remain constant.</p>
+<h3>Compare quotes</h3><div id="comparison" aria-live="polite" class="table-wrap"></div><button id="clear-quotes" type="button" class="outline">Clear comparisons</button></section>
+<section class="panel"><span class="eyebrow">02 / ORDER CONTROL</span><h2>Reconcile supplied order records</h2><p>Import a private JSON export using the order schema. Each record requires a matched payment reference, cost reference and order revision. Incomplete orders are excluded from reconciled totals, not counted as zero profit.</p>
+<details><summary>JSON import fields</summary><pre>Array of objects:
+orderId, currency, paymentStatus,
+fulfillmentStatus, orderRevision,
+costOrderRevision, paymentEvidence,
+costEvidence, gross, refunds, supplier,
+shipping, marketFees, paymentFees,
+advertising, taxDuty, otherCosts
+
+All amounts: decimal strings.
+Payment status: pending, paid,
+partially_refunded, refunded, cancelled.
+Fulfillment: not_started, processing,
+shipped, delivered, returned, cancelled,
+unknown.</pre></details>
+<div class="actions"><label class="file-label">Import JSON <input type="file" id="order-file" accept=".json,application/json"></label><button type="button" id="export" class="outline" disabled>Export reconciliation</button></div><p id="order-error" role="alert"></p><div id="order-summary" aria-live="polite"></div><p class="note">Files are processed in this browser without upload or storage. Exported reports reflect operator-provided evidence, not an independent audit. Do not import buyer names, addresses or contact information.</p></section>
+<section class="panel"><span class="eyebrow">03 / INTEGRATIONS</span><h2>Catalog &amp; source readiness</h2><p>Catalog credentials are managed on the server. No purchase or order is submitted by this lab. Search marketplace offers on the main website after the retailer is connected.</p><div id="catalog" role="status">Checking catalog endpoint…</div><div class="actions"><a class="outline" href="/#marketplace">Open marketplace</a><button type="button" class="outline" id="refresh">Refresh connection status</button></div><p class="note">AI review is a separate, operator-authorized server command. The model generates diligence questions from public product descriptions only. It does not determine accounting totals or submit orders.</p></section>
+</main><footer><span>GLOBAL / Commerce Lab</span><span>Independent commercial tools · No financial account operations</span></footer><script type="module" src="./lab.mjs"></script></body></html>
