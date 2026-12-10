@@ -10,6 +10,6 @@ describe('V10 no-green UI palette',()=>{
   expect(bluePalette('#0f08')).toBe('#005eff88');
  });
  it('keeps warning, negative and neutral paint and exact non-color asset text',()=>{
-  for(const s of ['#080808','#f5f5f4','#ff9b9b','#f0c986','#1754e8','url("/assets/green.png")','"green"'])expect(bluePalette(s)).toBe(s);
+  for(const s of ['#080808','#f5f5f4','#ff9b9b','#f0c986','#1754e8','url("/assets/green.png")','"green"','var(--green)','var(--green-accent)'])expect(bluePalette(s)).toBe(s);
  });
 });

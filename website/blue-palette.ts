@@ -15,7 +15,7 @@ const hex=/(^|[^\w-])#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{4}|[0-9a-f]{3})(?![\w-])
 const rgb=/\b(rgba?)\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(\s*,\s*[\d.]+%?)?\s*\)/gi;
 const modernRGB=/\b(rgb|rgba)\(\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})(\s*\/\s*[\d.]+%?)?\s*\)/gi;
 const hsl=/\b(hsla?)\(\s*(-?[\d.]+)(deg)?(?=[\s,])/gi;
-const named=/\b(?:green|lime|limegreen|seagreen|springgreen|teal|forestgreen|darkgreen|palegreen|lightgreen|mediumseagreen|mediumspringgreen|darkseagreen|chartreuse|yellowgreen|greenyellow|olivedrab|olive)\b/gi;
+const named=/(?<![\w-])(?:green|lime|limegreen|seagreen|springgreen|teal|forestgreen|darkgreen|palegreen|lightgreen|mediumseagreen|mediumspringgreen|darkseagreen|chartreuse|yellowgreen|greenyellow|olivedrab|olive)(?![\w-])/gi;
 export function bluePalette(value:string):string{
  // Do not change asset URLs, quoted strings, or identifiers.
  return value.split(/(url\([^)]*\)|"[^"]*"|'[^']*')/gi).map((part,i)=>{
