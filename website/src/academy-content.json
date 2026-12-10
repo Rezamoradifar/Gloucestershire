@@ -1,0 +1,514 @@
+{
+  "edition": "2026-12-10",
+  "sources": [
+    {
+      "id": "shopify",
+      "name": "Shopify",
+      "category": "Stores",
+      "url": "https://help.shopify.com/en/manual/compliance/legal/dropshipping",
+      "description": "Official merchant and dropshipping guidance."
+    },
+    {
+      "id": "shopify-dev",
+      "name": "Shopify Dev",
+      "category": "API",
+      "url": "https://shopify.dev/docs",
+      "description": "Storefront and authorized merchant app documentation."
+    },
+    {
+      "id": "woocommerce",
+      "name": "WooCommerce",
+      "category": "Stores",
+      "url": "https://woocommerce.com/document/woocommerce-dropshipping/",
+      "description": "Supplier, catalog and order workflow documentation."
+    },
+    {
+      "id": "amazon",
+      "name": "Amazon Seller Central",
+      "category": "Stores",
+      "url": "https://sellercentral.amazon.com/gp/help/external/help.html?itemID=201808410&language=en_US",
+      "description": "Read the seller-of-record requirements before listing."
+    },
+    {
+      "id": "amazon-api",
+      "name": "Amazon SP-API",
+      "category": "API",
+      "url": "https://developer-docs.amazon.com/sp-api/docs/onboarding-overview",
+      "description": "Seller data access requires approved developer and seller authorization."
+    },
+    {
+      "id": "ebay",
+      "name": "eBay",
+      "category": "Stores",
+      "url": "https://www.ebay.com/help/selling/posting-items/listing-tips/drop-shipping?id=4176",
+      "description": "Wholesale fulfillment policy; retail marketplace-to-customer sourcing is prohibited."
+    },
+    {
+      "id": "ebay-api",
+      "name": "eBay Browse API",
+      "category": "API",
+      "url": "https://developer.ebay.com/api-docs/buy/static/api-browse.html",
+      "description": "Authorized product discovery, not proof of completed sales."
+    },
+    {
+      "id": "tiktok",
+      "name": "TikTok Shop Academy",
+      "category": "Learning",
+      "url": "https://seller.tiktok.com/blog/title/10024085/",
+      "description": "Seller education and platform policies; local rules vary."
+    },
+    {
+      "id": "alibaba",
+      "name": "Alibaba.com",
+      "category": "Sourcing",
+      "url": "https://activity.alibaba.com/page/how_to_source.html",
+      "description": "Wholesale sourcing and supplier inquiry guidance."
+    },
+    {
+      "id": "cj",
+      "name": "CJdropshipping",
+      "category": "Sourcing",
+      "url": "https://www.cjdropshipping.com/",
+      "description": "Explore sourcing and fulfillment options; verify terms and availability."
+    },
+    {
+      "id": "dsers",
+      "name": "DSers",
+      "category": "Sourcing",
+      "url": "https://help.dsers.com/",
+      "description": "Supplier mapping and order workflow help."
+    },
+    {
+      "id": "printful",
+      "name": "Printful",
+      "category": "API",
+      "url": "https://developers.printful.com/docs/",
+      "description": "Print-on-demand integration documentation."
+    },
+    {
+      "id": "trends",
+      "name": "Google Trends",
+      "category": "Research",
+      "url": "https://support.google.com/trends/answer/4355000",
+      "description": "Relative search-interest signals, not measured sales."
+    },
+    {
+      "id": "merchant",
+      "name": "Google Merchant API",
+      "category": "API",
+      "url": "https://developers.google.com/merchant/api/overview",
+      "description": "Merchant catalog API and permission requirements."
+    },
+    {
+      "id": "skillshop",
+      "name": "Google Skillshop",
+      "category": "Learning",
+      "url": "https://skillshop.withgoogle.com/",
+      "description": "Official advertising and measurement courses."
+    },
+    {
+      "id": "meta",
+      "name": "Meta Blueprint",
+      "category": "Learning",
+      "url": "https://business.facebook.com/business/learn",
+      "description": "Marketing and advertising education."
+    },
+    {
+      "id": "eu",
+      "name": "Your Europe",
+      "category": "Compliance",
+      "url": "https://europa.eu/youreurope/business/selling-in-eu/selling-goods-services/ecommerce-distance-selling/index_en.htm",
+      "description": "EU consumer sales, safety and disclosure obligations."
+    },
+    {
+      "id": "vat",
+      "name": "European Commission VAT",
+      "category": "Compliance",
+      "url": "https://taxation-customs.ec.europa.eu/taxation/vat/vat-businesses_en",
+      "description": "VAT schemes and cross-border e-commerce guidance."
+    },
+    {
+      "id": "safety",
+      "name": "EU Safety Gate",
+      "category": "Compliance",
+      "url": "https://ec.europa.eu/safety-gate/screen/home",
+      "description": "Check public dangerous-product alerts."
+    },
+    {
+      "id": "lucid",
+      "name": "German Packaging Register",
+      "category": "Compliance",
+      "url": "https://www.verpackungsregister.org/en/knowledge-bases/mail-order-companies-and-online-retailers",
+      "description": "Review packaging responsibilities for online retail."
+    },
+    {
+      "id": "ftc",
+      "name": "US FTC",
+      "category": "Compliance",
+      "url": "https://www.ftc.gov/business-guidance/resources/business-guide-ftcs-mail-internet-or-telephone-order-merchandise-rule",
+      "description": "US shipment promises, delays, refunds and records."
+    },
+    {
+      "id": "companies",
+      "name": "UK Companies House",
+      "category": "Compliance",
+      "url": "https://find-and-update.company-information.service.gov.uk/",
+      "description": "Public company register; not a financial authorization."
+    },
+    {
+      "id": "fca",
+      "name": "UK FCA",
+      "category": "Compliance",
+      "url": "https://www.fca.org.uk/firms/financial-services-register",
+      "description": "Check regulated financial permissions independently."
+    }
+  ],
+  "books": [
+    {
+      "id": "dropshipping-foundations",
+      "title": "Dropshipping Foundations",
+      "level": "Foundation",
+      "image": "model-dropshipping",
+      "description": "A practical starting guide to the seller, supplier and customer workflow.",
+      "chapters": [
+        {
+          "title": "01 / Understand the model",
+          "sections": [
+            {
+              "heading": "The transaction",
+              "text": "The merchant lists an item, accepts an order and arranges shipment by a supplier. The customer deals with the merchant for support. Holding no inventory does not eliminate product, delivery, refund or tax obligations."
+            },
+            {
+              "heading": "Separate channels",
+              "text": "A web store is not the same as a wholesale supplier. Compare each marketplace's rules before choosing a fulfillment model. eBay permits wholesale dropshipping but prohibits listing items and then buying them from another retail marketplace for direct delivery."
+            },
+            {
+              "heading": "Before listing",
+              "text": "Verify supplier identity, product legality, media rights, stock, packaging, realistic delivery estimates and return terms. Buy a sample first. Write clear customer-facing delivery and refund policies."
+            }
+          ]
+        },
+        {
+          "title": "02 / Build a small pilot",
+          "sections": [
+            {
+              "heading": "Choose one market",
+              "text": "Start with one customer region, a small catalog and a documented supplier. Compare delivered costs and competing offers. Define the maximum amount you can afford to spend on research and advertising."
+            },
+            {
+              "heading": "Prepare the order record",
+              "text": "Capture SKU, order reference, customer consent and delivery address only where needed, supplier invoice, shipping tracking, refund and settlement evidence. Keep private customer data out of public demos."
+            },
+            {
+              "heading": "Review before scaling",
+              "text": "Reconcile completed orders and actual costs. Pause products with negative contribution, repeated late delivery or unresolved safety issues. Do not equate revenue with profit."
+            }
+          ]
+        }
+      ],
+      "exercise": [
+        "Describe your target buyer and selling region.",
+        "Document two potential wholesale suppliers and their return terms.",
+        "Prepare a sample order and a delivery-support workflow.",
+        "Record the evidence you need before listing or spending."
+      ],
+      "refs": [
+        "shopify",
+        "ebay",
+        "amazon",
+        "woocommerce"
+      ],
+      "pages": 4,
+      "language": "English"
+    },
+    {
+      "id": "ai-product-research",
+      "title": "AI Product Research",
+      "level": "Intermediate",
+      "image": "model-ai",
+      "description": "How to use AI as a research assistant without inventing demand or sales.",
+      "chapters": [
+        {
+          "title": "01 / Collect reliable evidence",
+          "sections": [
+            {
+              "heading": "Start with a hypothesis",
+              "text": "Define a product category, buyer problem, country and time range. Compare the same variant and condition across listings, including shipping and availability. Record source URLs, dates and currency."
+            },
+            {
+              "heading": "Know what the data means",
+              "text": "A public listing is an asking price, not a completed sale. Google Trends provides relative search interest; it does not establish order volume. A supplier quote is not proof of stock."
+            },
+            {
+              "heading": "Use AI carefully",
+              "text": "Ask the model to summarize evidence, flag missing details and compare tradeoffs. Require a source for every factual claim. Never let it invent seller metrics, reviews, certifications or orders."
+            }
+          ]
+        },
+        {
+          "title": "02 / Score and validate",
+          "sections": [
+            {
+              "heading": "A transparent decision rubric",
+              "text": "Rate each candidate from 0 to 5 on evidence quality, supplier reliability, estimated contribution, delivery suitability and compliance readiness. A high score is not a sales forecast; safety and policy are hard gates."
+            },
+            {
+              "heading": "Example: portable projector",
+              "text": "Compare exact model, voltage, plug, warranty, certifications, included accessories and delivery costs. If two listings describe different products, do not treat their price difference as profit."
+            },
+            {
+              "heading": "Human review",
+              "text": "Review trademarks, safety requirements and return exposure. Test a sample and validate the landed cost. Record why a candidate was rejected, accepted for testing or held for more evidence."
+            }
+          ]
+        }
+      ],
+      "exercise": [
+        "Write a prompt that requires source URLs and missing-data flags.",
+        "Compare three exact-SKU offers with currency and dates.",
+        "Assign evidence and risk scores; explain each score.",
+        "Record one reason to stop the pilot even if demand appears strong."
+      ],
+      "refs": [
+        "trends",
+        "ebay-api",
+        "safety",
+        "merchant"
+      ],
+      "pages": 4,
+      "language": "English"
+    },
+    {
+      "id": "supplier-fulfillment",
+      "title": "Supplier & Fulfillment",
+      "level": "Intermediate",
+      "image": "model-dropshipping",
+      "description": "Qualify suppliers and manage real orders, delivery exceptions and returns.",
+      "chapters": [
+        {
+          "title": "01 / Verify suppliers",
+          "sections": [
+            {
+              "heading": "A supplier checklist",
+              "text": "Ask for business identity, wholesale terms, sample invoice, lead times, return address, defect remedies, stock feed, packaging rules and product documentation. Independently validate high-risk certificates and identity."
+            },
+            {
+              "heading": "Commercial agreement",
+              "text": "Clarify currency, unit cost, shipping, customs responsibilities, data use, replacement procedure and refund liability. Obtain explicit permission to use catalog images and product text."
+            },
+            {
+              "heading": "Test a sample",
+              "text": "Order a sample to the intended destination. Record actual tracking, arrival time, condition, branding and support response. Correct any customer-facing promises that cannot be supported."
+            }
+          ]
+        },
+        {
+          "title": "02 / Run order operations",
+          "sections": [
+            {
+              "heading": "Use an order state machine",
+              "text": "Keep payment confirmed, supplier accepted, shipped, delivered, returned and reconciled as distinct states. A tracking number alone is not delivery evidence. Duplicate events must not create duplicate orders."
+            },
+            {
+              "heading": "Delivery exceptions",
+              "text": "Set realistic dispatch and delivery windows. Monitor delays, contact customers and offer appropriate cancellation or refunds. Keep supplier and carrier records for disputes."
+            },
+            {
+              "heading": "Responsible automation",
+              "text": "Start with read-only synchronization. Require explicit human review before sending orders or payments. Use minimal access scopes, secret storage, idempotency keys and restricted retry budgets."
+            }
+          ]
+        }
+      ],
+      "exercise": [
+        "List the supplier documents and sample checks you will require.",
+        "Draw your order state diagram and exception path.",
+        "Design a return handling checklist and a customer contact process.",
+        "Specify how duplicate webhooks are detected."
+      ],
+      "refs": [
+        "alibaba",
+        "cj",
+        "dsers",
+        "woocommerce",
+        "ftc"
+      ],
+      "pages": 4,
+      "language": "English"
+    },
+    {
+      "id": "profit-cashflow",
+      "title": "Profit & Cash Flow",
+      "level": "Intermediate",
+      "image": "model-arbitrage",
+      "description": "Calculate per-order contribution, operating profit and cash needs with transparent examples.",
+      "chapters": [
+        {
+          "title": "01 / Calculate contribution",
+          "sections": [
+            {
+              "heading": "Define the revenue basis",
+              "text": "Use net sales excluding sales tax collected for authorities, then subtract product cost, shipping, channel/payment fees, advertising, expected returns and unrecoverable duties. Allocate overhead separately. Use one currency and record exchange-rate assumptions."
+            },
+            {
+              "heading": "Worked example (USD)",
+              "text": "A hypothetical $80 sale has $32 product cost, $8 shipping, $7 platform/payment fees, $12 advertising, $4 return provision, $3 duties and $2 allocated overhead. Total modeled cost is $68. Estimated operating contribution is $12, or 15% of revenue."
+            },
+            {
+              "heading": "Stress test",
+              "text": "If advertising becomes $28 instead of $12, the same example loses $4. This is a scenario, not an actual transaction, payout, forecast or guarantee. Actual results require completed orders and reconciled records."
+            }
+          ]
+        },
+        {
+          "title": "02 / Track cash separately",
+          "sections": [
+            {
+              "heading": "Profit is not cash",
+              "text": "Merchant settlement may arrive after supplier payment. Refunds, chargebacks and reserves can reduce available cash. Record payment and settlement dates, fees, refunds and supplier obligations separately."
+            },
+            {
+              "heading": "Break-even advertising",
+              "text": "In the example, the maximum advertising cost before modeled contribution reaches zero is $24. If the total expected cost exceeds selling price, the product has negative contribution."
+            },
+            {
+              "heading": "Period-end review",
+              "text": "Reconcile actual orders to provider settlement and supplier invoices. Account for cancelled orders, returns, FX and fixed operating costs. Do not mix simulated blockchain credits with genuine commercial results."
+            }
+          ]
+        }
+      ],
+      "exercise": [
+        "Enter a selling price and all cost categories using one currency.",
+        "Calculate contribution = sales minus total modeled costs.",
+        "Test higher advertising, shipping and refunds; record the downside.",
+        "Reconcile a sample ledger against settlement dates; flag missing evidence."
+      ],
+      "refs": [
+        "amazon-api",
+        "merchant",
+        "vat",
+        "ftc"
+      ],
+      "pages": 4,
+      "language": "English"
+    },
+    {
+      "id": "compliance-licences",
+      "title": "Commerce Compliance",
+      "level": "Foundation",
+      "image": "model-arbitrage",
+      "description": "A checklist for company documents, taxes, consumer rights and product safety.",
+      "chapters": [
+        {
+          "title": "01 / Verify the business",
+          "sections": [
+            {
+              "heading": "Registration is not authorization",
+              "text": "Check the actual legal entity in the appropriate official business register. A company registration alone does not grant permission to provide regulated financial services. Requirements depend on the activity and jurisdiction."
+            },
+            {
+              "heading": "Local obligations",
+              "text": "Confirm business registration, tax and VAT requirements, privacy disclosures, consumer terms and any sector-specific permissions. EU cross-border sellers should evaluate applicable VAT and product safety rules with qualified local advisers."
+            },
+            {
+              "heading": "Product and packaging",
+              "text": "Review the product's required safety documents and labels before sale. Check EU Safety Gate for relevant alerts. Assess packaging responsibilities in each destination; Germany has a dedicated packaging register."
+            }
+          ]
+        },
+        {
+          "title": "02 / Publish only verified documents",
+          "sections": [
+            {
+              "heading": "Evidence fields",
+              "text": "Record document type, legal entity, issuing authority, reference number, valid dates, permitted activities and issuer verification link. Review authenticity and scope before publishing; redact private data."
+            },
+            {
+              "heading": "Current Global status",
+              "text": "No original corporate registration or operating licence has been supplied and independently verified for publication here. The V10 account is a BNB Testnet preview. It is not evidence of an authorized financial service."
+            },
+            {
+              "heading": "Marketplace and claims",
+              "text": "Comply with channel-specific dropshipping policies. Do not fabricate authorizations, partners, certificates, sales statistics or customer reviews. Publish clear return, delivery and privacy information before a live commercial launch."
+            }
+          ]
+        }
+      ],
+      "exercise": [
+        "Identify the intended legal entity and selling jurisdictions.",
+        "Locate the official register and evidence of registration.",
+        "List applicable tax, safety and consumer requirements.",
+        "Have qualified local counsel verify any regulated activity before launch."
+      ],
+      "refs": [
+        "eu",
+        "vat",
+        "safety",
+        "lucid",
+        "companies",
+        "fca"
+      ],
+      "pages": 4,
+      "language": "English"
+    },
+    {
+      "id": "commerce-automation",
+      "title": "Commerce Automation Playbook",
+      "level": "Advanced",
+      "image": "model-ai",
+      "description": "Plan secure API integrations and evidence-based operations with human approval.",
+      "chapters": [
+        {
+          "title": "01 / Connect safely",
+          "sections": [
+            {
+              "heading": "Start with a source inventory",
+              "text": "For each channel, record official API documentation, permitted use, credentials owner, required scopes, quota and region. A directory link does not grant API access or imply partnership."
+            },
+            {
+              "heading": "Use the least privilege",
+              "text": "Obtain authorized access through provider onboarding. Keep secrets server-side. Separate sandbox credentials from production. Never collect wallet seed phrases, private keys or merchant passwords in browser forms."
+            },
+            {
+              "heading": "Read before write",
+              "text": "Begin with catalog or order reads. Validate schemas, timestamps, currency and identifiers. Cache within provider terms and rate limits. Show disconnected or unavailable states explicitly rather than simulated live activity."
+            }
+          ]
+        },
+        {
+          "title": "02 / Operate and audit",
+          "sections": [
+            {
+              "heading": "Test controlled actions",
+              "text": "Use sandbox tests, human approval, duplicate prevention, bounded retries and audit records. Never automatically purchase goods or move funds simply because a model recommends an action."
+            },
+            {
+              "heading": "Reconcile and monitor",
+              "text": "For real commerce, compare order, supplier, shipment, refund and settlement data. Monitor outages and alert an operator. Use UTC for audit timestamps and preserve the original source times."
+            },
+            {
+              "heading": "Recovery plan",
+              "text": "Maintain independent encrypted backups of operational records, test restores, rotate credentials and document rollback steps. No blockchain writes or financial services should be inferred from this educational workspace."
+            }
+          ]
+        }
+      ],
+      "exercise": [
+        "Create an API integration register and scope matrix.",
+        "Test a disconnected source and verify the UI does not invent data.",
+        "Document an approval boundary for supplier orders and payments.",
+        "Write a rollback, backup and incident-response checklist."
+      ],
+      "refs": [
+        "shopify-dev",
+        "amazon-api",
+        "ebay-api",
+        "merchant",
+        "printful"
+      ],
+      "pages": 4,
+      "language": "English"
+    }
+  ]
+}

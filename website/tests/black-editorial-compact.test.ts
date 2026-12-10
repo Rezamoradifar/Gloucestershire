@@ -14,7 +14,7 @@ describe('compact black editorial edition',()=>{
  });
  it('keeps the light edition and the accessible viewport',()=>{
   expect(css).toContain('[data-theme="light"]');
-  expect(html).toContain('name="global-ui-edition" content="black-editorial-blue-photo-v10"');
+  expect(html).toContain('name="global-ui-edition" content="black-editorial-academy-v10"');
   expect(html).toContain('width=device-width,initial-scale=1.0');
   expect(html).not.toContain('user-scalable=no');
  });
