@@ -73,6 +73,17 @@ def activity(url):
     return (result.get('chainId')==97 and result.get('vault')==VAULT and result.get('wallet')==KEEPER
             and isinstance(result.get('active'),bool))
 
+def await_public(name, check):
+    deadline=time.monotonic()+35
+    failure='unexpected response'
+    while time.monotonic()<deadline:
+        try:
+            if check(): return
+        except (OSError,ValueError) as error:
+            failure=str(error)
+        time.sleep(1)
+    raise RuntimeError(name+' failed after Nginx reload: '+failure)
+
 def run(*args, **opts):
     return subprocess.run(args,check=True,**opts)
 
@@ -196,12 +207,12 @@ WantedBy=multi-user.target
         atomic(config,nginx.encode(),originals[config][1])
         run('nginx','-t')
         run('systemctl','reload','nginx')
-        if not activity('https://'+DOMAIN+CHECK): raise RuntimeError('Public activation endpoint failed')
+        await_public('Public activation',lambda: activity('https://'+DOMAIN+CHECK))
         atomic(overlay,overlay_bytes.encode())
         atomic(index,page.encode())
         with urllib.request.urlopen('https://'+DOMAIN+'/',timeout=12) as resp:
             if resp.read()!=page.encode(): raise RuntimeError('Public entry did not update')
-        if not get('https://'+DOMAIN+'/api/health').get('financialWrites'): raise RuntimeError('Public health mismatch')
+        await_public('Public wallet panel health',lambda: get('https://'+DOMAIN+'/api/health').get('financialWrites') is True)
         run('systemctl','enable',UNIT)
     except BaseException:
         for path,prior in originals.items():
