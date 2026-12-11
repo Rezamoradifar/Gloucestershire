@@ -118,7 +118,8 @@ function statusBox(admin,w){
 function profile(w){
  const host=q(w,'.gdp-profile')||q(w,'.gv2-wrap');if(!host)return;
  const wallet=txt(w,'.gdp-profile .gdp-identity code');
- const base=JSON.stringify([lang,wallet,checkedAt,!!deferredInstall]);
+ qa(w,'.gpx-profile-tools').filter(n=>!host.contains(n)).forEach(n=>n.remove());
+ const base=JSON.stringify([lang,wallet,!!deferredInstall]);
  mount(host,'gpx-profile-tools',base,()=>{
   const x=panel(t(11));const row=el('div','gpx-row');
   const select=el('select','gpx-input');select.setAttribute('aria-label',t(19));
@@ -149,7 +150,7 @@ function genealogy(w){
    return [{wallet:wallet.toLowerCase(),level,parent:parent.toLowerCase(),status:txt(li,'div > span'),capital:txt(li,'b')}]
   });
   const d=localize(el('dialog','gpx-dialog'));d.setAttribute('aria-label',t(13));
-  const top=el('div','gpx-row'),heading=el('h2','',t(13)),close=btn(t(15),()=>d.close());top.append(heading,close);
+  const top=el('div','gpx-row'),heading=el('h2','',t(13)),close=btn(t(15),()=>{if(typeof d.close==='function')d.close();else d.remove()});top.append(heading,close);
   const tools=el('div','gpx-row'),search=el('input','gpx-input');search.placeholder=t(14);search.setAttribute('aria-label',t(14));search.type='search';
   const scroll=el('div','gp-tree-scroll'),canvas=el('div','gp-tree'),caption=el('p','',t(24)),out=el('p','');out.setAttribute('role','status');
   let scale=100;const label=el('span','','100%'),zoom=step=>{scale=Math.min(170,Math.max(60,scale+step));canvas.style.zoom=String(scale/100);label.textContent=scale+'%'};
@@ -193,7 +194,7 @@ function apply(){
  if(tab==='profile'||tab==='admin'||tab==='overview')void refresh();
  if(tab==='profile'){
   profile(w);const host=q(w,'.gv2-wrap');
-  if(host)mount(host,'gpx-security',JSON.stringify([lang,checkedAt]),()=>statusBox(false,w));
+  if(host){const draft=q(host,'.gpx-security form input')?.value||'';mount(host,'gpx-security',JSON.stringify([lang,checkedAt]),()=>{const x=statusBox(false,w);const input=q(x,'form input');if(input)input.value=draft;return x})}
  }
  if(tab==='admin'){
   const host=q(w,'.gv2-wrap');const authorized=qa(w,'.gv2-sidebar nav button').some(b=>b.getAttribute('aria-current')==='page'&&/admin/i.test(b.textContent||''));
