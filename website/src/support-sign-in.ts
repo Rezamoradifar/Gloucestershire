@@ -21,6 +21,7 @@ export async function signWorkspaceMessage<T>(purpose:WalletPurpose,who:string,c
  const challenge=await request<{nonce:string;message:string}>(activity?'activity/challenge':'challenge','POST',{wallet:who});
  const origin=window.location.origin;
  const allowed=[origin];
+ if(origin==='https://www.globaldroptrade.online')allowed.push('https://globaldroptrade.online');
  if(origin==='https://www.globaldroptrade.com')allowed.push('https://globaldroptrade.com');
  if(origin==='https://globaldroptrade.com')allowed.push('https://www.globaldroptrade.com');
  const lines=challenge.message?.split('\n');

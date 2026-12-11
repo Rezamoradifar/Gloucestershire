@@ -88,9 +88,12 @@ export function unifiedWalletEnabled(config:V3SiteReleaseConfig|null,path:string
  const corrected=config?.unified?.baseProfitReferrals===true;
  const manual=config?.unified?.manualReinvest===true;
  const route=config?.unified?.serverPolicy?V3_SERVER_POLICY_PATH:config?.unified?.serverActivation?V3_SERVER_ACTIVATION_PATH:config?.unified?.planPortfolio?V3_PLAN_PORTFOLIO_PATH:config?.unified?.portfolio?V3_PORTFOLIO_PATH:config?.unified?.accountReinvest?V3_ACCOUNT_REINVEST_PATH:config?.unified?.uplineRates?V3_UPLINE_RATES_PATH:manual?V3_MANUAL_REINVEST_PATH:daily?V3_DAILY_CAPITAL_PATH:corrected?V3_REFERRAL_PROFIT_PATH:config?.unified?.singleCapital?V3_SINGLE_CAPITAL_PATH:'/unified-test/';
+ const policyPrimary=config?.unified?.serverPolicy===true&&unifiedPrimary==='server-policy-testnet'&&
+  config.address==='0x1177E8725b8F233F5dAB6D60c0393dC49938eAF7'&&
+  config.deploymentTx==='0x79d83b28fc505c65c4a38b891b7ecb70f289f8113fe95a64684700ecdb10216d'&&page==='/';
  const root=!daily&&!config?.unified?.serverActivation&&!config?.unified?.planPortfolio&&config?.unified?.singleCapital&&(corrected
   ?unifiedPrimary===referralReleaseMode(config.unified)&&page==='/'
   :unifiedPrimary==='single-capital-testnet'&&(page==='/'||page==='/hourly-test/'||page==='/hourly-test'));
  return Boolean(config?.unified)&&(daily?!hourly:hourly)&&primary==='verified-testnet'&&mode==='verified-isolated-testnet'&&
-  (root||page===route||page===route.slice(0,-1));
+  (policyPrimary||root||page===route||page===route.slice(0,-1));
 }

@@ -79,7 +79,8 @@ export async function createCommunity({file,owner,isAdmin,chainId,contract,origi
   if(serverActivation)
    throw fail(404,'Earnings activation is managed by the server.');
   const from=req.headers.origin;
-  const allowedOrigin=from===origin || (origin==='https://globaldroptrade.com' && from==='https://www.globaldroptrade.com');
+  const allowedOrigin=from===origin || (origin==='https://globaldroptrade.com' && from==='https://www.globaldroptrade.com') ||
+   (origin==='https://globaldroptrade.online' && from==='https://www.globaldroptrade.online');
   if((from!==undefined&&!allowedOrigin)||req.headers['sec-fetch-site']==='cross-site')throw fail(403,'Activity belongs to another website.');
  }
  function activityStatus(wallet,activatedAt){

@@ -30,6 +30,20 @@ describe('Global V3 testnet site: no unverified balances or automatic V2 migrati
   expect(enabled('/server-activation-test/')).toBe(false);
   expect(enabled('/')).toBe(false);
  });
+ it('enables the primary V10 panel only for its configured testnet deployment',()=>{
+  const mode='server-policy-testnet';
+  const cfg=v3ParseReleaseConfig({...confirmed,address:'0x1177E8725b8F233F5dAB6D60c0393dC49938eAF7',
+   deploymentTx:'0x79d83b28fc505c65c4a38b891b7ecb70f289f8113fe95a64684700ecdb10216d',
+   unifiedMode:mode,book:'0x'+'2'.repeat(40),bookRuntimeHash:confirmed.runtimeHash,
+   network:'0x'+'3'.repeat(40),networkRuntimeHash:confirmed.runtimeHash});
+  const enabled=(path:string,primary=mode,writes='verified-isolated-testnet')=>
+   unifiedWalletEnabled(cfg,path,true,'verified-testnet',writes,primary);
+  expect(enabled('/')).toBe(true);
+  expect(enabled('/index.html')).toBe(true);
+  expect(enabled('/portfolio-test/')).toBe(false);
+  expect(enabled('/','')).toBe(false);
+  expect(enabled('/',mode,'')).toBe(false);
+ });
  it('requires a real pinned NEW address plus exact runtime hash and deployment tx',()=>{
   expect(v3ParseReleaseConfig({})).toBe(null);
   expect(v3ParseReleaseConfig({...confirmed,address:V3_OLD_V2_ADDRESS})).toBe(null);
